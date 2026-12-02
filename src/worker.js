@@ -273,7 +273,7 @@ self.onmessage = async (e) => {
         } else if (false) { /*
         if (activeReport === 'first-mile-epod') {
          const refNoStr = fmRefKey && row[fmRefKey] !== undefined ? String(row[fmRefKey]).trim() : '';
-         if (refNoStr.includes('_cancel')) return;
+         if (refNoStr.toLowerCase().includes('_cancel') || rowContainsCancel(row)) return;
          
          const tpDateRaw = fmTpDateKey ? row[fmTpDateKey] : undefined;
          if (tpDateRaw === undefined || tpDateRaw === null || String(tpDateRaw).trim() === '') return;
@@ -343,7 +343,7 @@ self.onmessage = async (e) => {
        } else if (false) { /*
        if (activeReport === 'first-mile-epod') {
          const refNoStr = fmRefKey && row[fmRefKey] !== undefined ? String(row[fmRefKey]).trim() : '';
-         if (refNoStr.includes('_cancel')) return;
+         if (refNoStr.toLowerCase().includes('_cancel') || rowContainsCancel(row)) return;
          
          const tpDateRaw = fmTpDateKey ? row[fmTpDateKey] : undefined;
          if (tpDateRaw === undefined || tpDateRaw === null || String(tpDateRaw).trim() === '') return;
@@ -457,6 +457,16 @@ self.onmessage = async (e) => {
     // Use the combined data from all sheets
     const jsonDataRaw = allJsonDataRaw;
     const cleanStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const rowContainsCancel = (row) => {
+      if (!row || typeof row !== 'object') return false;
+      for (const k in row) {
+        const v = row[k];
+        if (v !== undefined && v !== null && String(v).toLowerCase().includes('_cancel')) {
+          return true;
+        }
+      }
+      return false;
+    };
 
     // High performance column resolver cache (Pre-computed for 1000x speedup across all reports)
     const sampleRow = jsonDataRaw[0] || {};
@@ -629,7 +639,7 @@ self.onmessage = async (e) => {
       }
         const refNum = String(getVal(row, 'Reference Number', 'Reference No', 'Ref No') || '').trim();
 
-        if (refNum.toLowerCase().includes('_cancel')) return;
+        if (refNum.toLowerCase().includes('_cancel') || rowContainsCancel(row)) return;
         const hasCancel = false;
         if (hasCancel) return;
 
@@ -706,7 +716,7 @@ self.onmessage = async (e) => {
            isTracked = false;
         }
 
-        let tpDateRaw = getVal(row, 'TP date') || getVal(row, 'TP Date') || '';
+        let tpDateRaw = getVal(row, 'TP date') || getVal(row, 'TP Date') || getVal(row, 'tp_date') || getVal(row, 'Created At') || '';
         let tpDate = String(tpDateRaw);
         if (typeof tpDateRaw === 'number') {
             const parsed = XLSX.SSF.parse_date_code(tpDateRaw);
@@ -717,7 +727,7 @@ self.onmessage = async (e) => {
 
         processed.push({ ...row, ...extractDynamicColumns(row),
            district: dist,
-           tpDate: tpDate,
+           tpDate: (function(){ const d = formatExcelDate(tpDateRaw) || tpDate; if (d) uniqueTpDates.add(d); return d; })(),
            vehicleAssignedRaw: veh,
            dosTpCreated: (createdFrom === 'auto' || createdFrom === 'dos' || createdFrom.includes('anna') || createdFrom.includes('darpan')) ? 1 : 0,
            manualTpCreated: (createdFrom === 'manual') ? 1 : 0,
@@ -735,7 +745,14 @@ self.onmessage = async (e) => {
            endPhotoVal: endPhotoStr
         });
       });
-      self.postMessage({ type: 'success', data: processed });
+      self.postMessage({
+        type: 'success',
+        data: processed,
+        filters: {
+          uniqueDistricts: Array.from(uniqueDistricts).sort(),
+          uniqueTpDates: Array.from(uniqueTpDates).sort()
+        }
+      });
       return;
     } else if (activeReport === 'multi-trip-analysis') {
        const tripGroups = {};
@@ -770,7 +787,7 @@ self.onmessage = async (e) => {
           let veh = String(getVal(row, 'Vehicle Number') || '').trim();
           if (!veh) return;
           
-          let tpDateRaw = getVal(row, 'TP date') || getVal(row, 'TP Date') || '';
+          let tpDateRaw = getVal(row, 'TP date') || getVal(row, 'TP Date') || getVal(row, 'tp_date') || getVal(row, 'Created At') || '';
           let tpDate = String(tpDateRaw);
           if (typeof tpDateRaw === 'number') {
               const parsed = XLSX.SSF.parse_date_code(tpDateRaw);
@@ -806,7 +823,7 @@ self.onmessage = async (e) => {
           
           tripGroups[key].push({ ...extractDynamicColumns(row),
           district: getVal(row, 'District') || '',
-             tpDate: tpDate,
+             tpDate: (function(){ const d = formatExcelDate(tpDateRaw) || tpDate; if (d) uniqueTpDates.add(d); return d; })(),
              hrs: hrs,
              refNo: getVal(row, 'Reference Number') || '',
              vehicle: veh,
@@ -878,7 +895,14 @@ self.onmessage = async (e) => {
        return;
        // done
        
-       self.postMessage({ type: 'success', data: processed });
+       self.postMessage({
+        type: 'success',
+        data: processed,
+        filters: {
+          uniqueDistricts: Array.from(uniqueDistricts).sort(),
+          uniqueTpDates: Array.from(uniqueTpDates).sort()
+        }
+      });
        return;
     } else if (activeReport === 'eta-route') {
        if (!etaApiKey) {
@@ -1038,7 +1062,14 @@ self.onmessage = async (e) => {
            });
        });
 
-       self.postMessage({ type: 'success', data: processed });
+       self.postMessage({
+        type: 'success',
+        data: processed,
+        filters: {
+          uniqueDistricts: Array.from(uniqueDistricts).sort(),
+          uniqueTpDates: Array.from(uniqueTpDates).sort()
+        }
+      });
        return;
     }
 
@@ -1141,7 +1172,14 @@ self.onmessage = async (e) => {
       }
 
       self.postMessage({ type: 'progress', percent: 99, message: 'Finalizing EPOD Data...' });
-      self.postMessage({ type: 'success', data: processed });
+      self.postMessage({
+        type: 'success',
+        data: processed,
+        filters: {
+          uniqueDistricts: Array.from(uniqueDistricts).sort(),
+          uniqueTpDates: Array.from(uniqueTpDates).sort()
+        }
+      });
       return;
     }
 
@@ -1165,7 +1203,7 @@ self.onmessage = async (e) => {
     const lmTransporterKey = resolveKey('Transporter Name', 'Transporter', 'DSD Transporter Name');
 
     const fmRefKey = resolveKey('Reference No', 'Reference Number');
-    const fmTpDateKey = resolveKey('TP date', 'TP Date');
+    const fmTpDateKey = resolveKey('TP date', 'TP Date', 'tp_date', 'TP Creation Date', 'tp date ', 'Created At', 'Date');
     const fmEpodDateKey = resolveKey('EPOD Date');
     const fmEpodStatusKey = resolveKey('EPOD status', 'EPOD Status');
     const fmDistrictKey = resolveKey('District');
@@ -1303,11 +1341,14 @@ self.onmessage = async (e) => {
       }
 
       if (activeReport === 'ro-allocation-dsm') {
+         if (rowContainsCancel(row)) return;
          const roIdVal = getVal(row, 'RO ID');
          const roNumVal = getVal(row, 'RO Number');
          if (!roIdVal && !roNumVal) return;
 
-         const dateRaw = getVal(row, 'Created At') || getVal(row, 'Pick Up Date') || getVal(row, 'Lifting Target Date') || getVal(row, 'RO date');
+         const _roDist = getVal(row, 'district_name') || getVal(row, 'District') || '';
+         if (_roDist) uniqueDistricts.add(String(_roDist).trim());
+         const dateRaw = getVal(row, 'TP date', 'TP Date') || getVal(row, 'Created At') || getVal(row, 'Pick Up Date') || getVal(row, 'Lifting Target Date') || getVal(row, 'RO date');
          if (dateRaw) {
              const dtStr = formatExcelDate(dateRaw);
              if (dtStr) uniqueTpDates.add(dtStr);
@@ -1332,7 +1373,7 @@ self.onmessage = async (e) => {
 
       if (activeReport === 'first-mile-epod') {
          const refNoStr = fmRefKey && row[fmRefKey] !== undefined ? String(row[fmRefKey]).trim() : '';
-         if (refNoStr.includes('_cancel')) return;
+         if (refNoStr.toLowerCase().includes('_cancel') || rowContainsCancel(row)) return;
          
          const tpDateRaw = fmTpDateKey ? row[fmTpDateKey] : undefined;
          if (tpDateRaw === undefined || tpDateRaw === null || String(tpDateRaw).trim() === '') return;
@@ -1368,7 +1409,7 @@ self.onmessage = async (e) => {
 
       if (false && activeReport === 'first-mile-epod') {
          const refNoStr = String(getVal(row, 'Reference No') || getVal(row, 'Reference Number') || '');
-         if (refNoStr.includes('_cancel')) return;
+         if (refNoStr.toLowerCase().includes('_cancel') || rowContainsCancel(row)) return;
          
          if (getVal(row, 'TP date') === undefined || getVal(row, 'TP date') === null || String(getVal(row, 'TP date')).trim() === '') return;
          
@@ -1745,6 +1786,7 @@ self.onmessage = async (e) => {
       }
       
       if (activeReport === 'weighbridge-report') {
+         if (rowContainsCancel(row)) return;
          const tpDateRaw = getVal(row, 'TP date', 'TP Date', 'tp_date', 'tp date', 'tp date ', 'Created At', 'Date');
          const tpDate = formatExcelDate(tpDateRaw);
          if (tpDate) uniqueTpDates.add(tpDate);
@@ -1796,7 +1838,7 @@ self.onmessage = async (e) => {
          }
 
          processed.push({ ...row, ...extractDynamicColumns(row),
-            tpDate: tpDate,
+            tpDate: (function(){ const d = formatExcelDate(tpDateRaw) || tpDate; if (d) uniqueTpDates.add(d); return d; })(),
             district: district,
             destGodown: destGodown,
             weighbridgeVendor: weighbridgeName,
@@ -1809,10 +1851,12 @@ self.onmessage = async (e) => {
       
       if (activeReport === 'vehicle-assigned') {
          const refNoStr = String(getVal(row, 'Reference Number') || '');
-         if (refNoStr.toLowerCase().includes('_cancel')) return;
+         if (refNoStr.toLowerCase().includes('_cancel') || rowContainsCancel(row)) return;
 
          let district = getVal(row, 'District');
          const tpDate = formatExcelDate(getVal(row, 'TP date') || getVal(row, 'TP Date') || getVal(row, 'tp date') || getVal(row, 'Created At'));
+         if (district) uniqueDistricts.add(String(district).trim());
+         if (tpDate) uniqueTpDates.add(tpDate);
 
          processed.push({ ...row, ...extractDynamicColumns(row),
             refNo: refNoStr,
@@ -1890,7 +1934,10 @@ self.onmessage = async (e) => {
       
       const refNo = getVal(row, 'Reference Number');
 
-      if (!district && !sourceLoc && !destLoc) return;
+      if ((!district && !sourceLoc && !destLoc) || rowContainsCancel(row)) return;
+      const gmTpDate = formatExcelDate(getVal(row, 'TP date', 'TP Date', 'tp_date', 'Created At', 'Date')) || '';
+      if (district) uniqueDistricts.add(String(district).trim());
+      if (gmTpDate) uniqueTpDates.add(gmTpDate);
 
       let isStartPending = !startDate || startDate === 'NaT';
       let isEndPending = !endDate || endDate === 'NaT';
@@ -1968,7 +2015,7 @@ self.onmessage = async (e) => {
         sourceLoc,
         destLoc,
         transporter: getVal(row, 'Transporter') || '',
-        tpDate: '',
+        tpDate: gmTpDate,
         createdAt: formattedCreatedAt,
         createDate: createDate,
         createMonth: createMonth,
@@ -2001,8 +2048,8 @@ self.onmessage = async (e) => {
         uniqueDcDates: Array.from(uniqueDcDates), 
         uniqueEpodStatuses: Array.from(uniqueEpodStatuses),
         uniqueImeiStatuses: Array.from(uniqueImeiStatuses),
-        uniqueDistricts: Array.from(uniqueDistricts),
-        uniqueTpDates: Array.from(uniqueTpDates),
+        uniqueDistricts: Array.from(uniqueDistricts).sort(),
+        uniqueTpDates: Array.from(uniqueTpDates).sort(),
         uniqueLrNumbers: Array.from(uniqueLrNumbers),
         uniqueWbIds: Array.from(uniqueWbIds)
       }

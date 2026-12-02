@@ -524,11 +524,17 @@ code {
 
 .main-content {
   flex: 1;
+  min-width: 0;
   padding: 20px 34px 36px 34px;
   min-height: 100vh;
   transition: margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   width: 100%;
   box-sizing: border-box;
+}
+
+.recharts-tooltip-wrapper {
+  z-index: 60 !important;
+  pointer-events: none;
 }
 
 .main-content.sidebar-open {
@@ -864,7 +870,7 @@ code {
 
 .studio-modules-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 16px;
 }
 
@@ -1496,6 +1502,11 @@ tr.data-row:hover td {
     margin-bottom: 14px;
     padding: 10px 12px;
     top: 6px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .breadcrumb-tag {
+    max-width: 100%;
   }
   .studio-hero-banner {
     padding: 24px 20px;

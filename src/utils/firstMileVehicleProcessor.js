@@ -174,8 +174,21 @@ export const processFirstMileVehicleRegisteredData = ({
   });
 
   // 2. Group RO4 rows by normalized Vehicle Number
+  const rowHasCancel = (row) => {
+    if (!row || typeof row !== 'object') return false;
+    for (const k in row) {
+      const v = row[k];
+      if (v !== undefined && v !== null && String(v).toLowerCase().includes('_cancel')) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   const ro4ByVehicle = new Map();
+  const ro4TpDateSet = new Set();
   ro4Rows.forEach(row => {
+    if (rowHasCancel(row)) return;
     const rawVeh = getRowField(row, ro4KeyMap, ['Vehicle Number', 'Old Vehicle No.', 'Vehicle Number.1', 'Vehicle No']);
     const vehNorm = normalizeVehicleCode(rawVeh);
     if (!vehNorm) return;
@@ -198,6 +211,7 @@ export const processFirstMileVehicleRegisteredData = ({
         byBranch: new Map(),
         byDistrict: new Map(),
         byTransporter: new Map(),
+        tpDates: new Set(),
         lastTpDate: ''
       });
     }
@@ -213,8 +227,12 @@ export const processFirstMileVehicleRegisteredData = ({
 
     stats.byDistrict.set(district, (stats.byDistrict.get(district) || 0) + 1);
     stats.byTransporter.set(transporterName, (stats.byTransporter.get(transporterName) || 0) + 1);
-    if (tpDate && (!stats.lastTpDate || tpDate > stats.lastTpDate)) {
-      stats.lastTpDate = tpDate;
+    if (tpDate) {
+      stats.tpDates.add(tpDate);
+      ro4TpDateSet.add(tpDate);
+      if (!stats.lastTpDate || tpDate > stats.lastTpDate) {
+        stats.lastTpDate = tpDate;
+      }
     }
   });
 
@@ -412,6 +430,7 @@ export const processFirstMileVehicleRegisteredData = ({
       ro4DistrictSummary,
       ro4TransporterSummary,
       ro4LastTpDate: ro4Usage ? ro4Usage.lastTpDate : '',
+      ro4TpDates: ro4Usage ? Array.from(ro4Usage.tpDates) : [],
       usageStatus,
       remarks,
       isSubtotal: false
@@ -456,6 +475,7 @@ export const processFirstMileVehicleRegisteredData = ({
     filters: {
       uniqueDistricts: Array.from(districtSet).sort(),
       uniqueVehicles: Array.from(vehicleSet).sort(),
+      uniqueTpDates: Array.from(ro4TpDateSet).sort(),
       stats
     }
   };

@@ -2239,6 +2239,7 @@ function App() {
       if (r.epodStatusRaw) epodStatuses.add(r.epodStatusRaw);
       if (r.epodStatus) epodStatuses.add(r.epodStatus);
       if (r.tpDate && !r.isSubtotal) tpDates.add(r.tpDate);
+      if (Array.isArray(r.ro4TpDates)) r.ro4TpDates.forEach(d => tpDates.add(d));
       if (r.remarks && r.isSubtotal) remarks.add(r.remarks);
       if (r.weighbridgeId && !r.isSubtotal) {
         const idStr = String(r.weighbridgeId).trim();
@@ -2535,14 +2536,25 @@ function App() {
        if (epodStatusFilter !== null) {
           filtered = filtered.filter(row => epodStatusFilter.includes(row.epodStatus));
        }
-    } else if (activeReport === 'lifting-report' || activeReport === 'vehicle-assigned' || activeReport === 'first-mile-epod') {
+    } else if (activeReport === 'lifting-report' || activeReport === 'vehicle-assigned' || activeReport === 'first-mile-epod' || activeReport === 'ro-allocation-dsm') {
         if (tpDateFilter !== null) {
           filtered = filtered.filter(row => tpDateFilter.includes(row.tpDate));
        }
        if (activeReport === 'first-mile-epod' && firstMileTab === 'pending-list') {
           filtered = filtered.filter(row => row.status === 'Pending');
        }
+       if (activeReport === 'ro-allocation-dsm') {
+          if (dcMonthFilter !== null) filtered = filtered.filter(row => dcMonthFilter.includes(row.createMonth));
+          if (dcDateFilter !== null) filtered = filtered.filter(row => dcDateFilter.includes(row.createDate));
+       }
+    } else if (activeReport === 'first-mile-vehicle-registered') {
+       if (tpDateFilter !== null) {
+          filtered = filtered.filter(row => Array.isArray(row.ro4TpDates) && row.ro4TpDates.some(d => tpDateFilter.includes(d)));
+       }
     } else {
+       if (tpDateFilter !== null) {
+          filtered = filtered.filter(row => tpDateFilter.includes(row.tpDate));
+       }
        if (dcMonthFilter !== null) {
           filtered = filtered.filter(row => dcMonthFilter.includes(row.createMonth));
        }
@@ -5962,6 +5974,12 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                         selected={vehicleFilter} 
                         onChange={setVehicleFilter} 
                       />
+                      <MultiSelectDropdown 
+                        placeholder="TP Date" 
+                        options={uniqueTpDates} 
+                        selected={tpDateFilter} 
+                        onChange={setTpDateFilter} 
+                      />
                     </>) : activeReport === 'last-mile-commodity' ? (<>
                       <MultiSelectDropdown 
                           placeholder="District" 
@@ -5989,6 +6007,18 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                           options={uniqueDcDates} 
                           selected={dcDateFilter} 
                           onChange={setDcDateFilter} 
+                        />
+                        <MultiSelectDropdown 
+                          placeholder="District" 
+                          options={uniqueDistricts} 
+                          selected={districtFilter} 
+                          onChange={setDistrictFilter} 
+                        />
+                        <MultiSelectDropdown 
+                          placeholder="TP Date" 
+                          options={uniqueTpDates} 
+                          selected={tpDateFilter} 
+                          onChange={setTpDateFilter} 
                         />
                         {activeReport !== 'ro-allocation-dsm' && (
                           <select 
@@ -6522,7 +6552,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
 
         {/* Monthly Overview Dashboard */}
         {activeReport === 'monthly' && (
-          <MonthlyOverview reportData={reportData} />
+          <MonthlyOverview reportData={reportData} onNavigateReport={handleMenuClick} />
         )}
 
         {/* History View */}
