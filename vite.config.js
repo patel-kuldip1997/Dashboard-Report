@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import fs from 'node:fs'
+import path from 'node:path'
 
 // Local plugin to proxy cross-origin images for PDF generation
 function imageProxyPlugin() {
@@ -39,9 +41,26 @@ function imageProxyPlugin() {
   };
 }
 
+// Ensures direct navigation/refresh on /amul (and any SPA subpath) works in static production hosts
+function spaRouteFallbackPlugin() {
+  return {
+    name: 'spa-route-fallback-plugin',
+    closeBundle() {
+      const distDir = path.resolve(process.cwd(), 'dist');
+      const indexFile = path.join(distDir, 'index.html');
+      if (!fs.existsSync(indexFile)) return;
+      const html = fs.readFileSync(indexFile, 'utf8');
+      fs.writeFileSync(path.join(distDir, '404.html'), html);
+      const amulDir = path.join(distDir, 'amul');
+      fs.mkdirSync(amulDir, { recursive: true });
+      fs.writeFileSync(path.join(amulDir, 'index.html'), html);
+    }
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), imageProxyPlugin()],
+  plugins: [react(), imageProxyPlugin(), spaRouteFallbackPlugin()],
   server: {
     host: true, // Listen on all local IPs
     proxy: {

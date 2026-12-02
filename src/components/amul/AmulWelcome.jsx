@@ -3,6 +3,7 @@ import {
   Building2, Truck, MapPin, Route, Settings, Layers, 
   ArrowRight, ShieldCheck, CheckCircle2, Sparkles 
 } from 'lucide-react';
+import { APP_VERSION } from '../../version.js';
 
 export default function AmulWelcome({ onNavigate, kpis }) {
   const cards = [
@@ -91,7 +92,7 @@ export default function AmulWelcome({ onNavigate, kpis }) {
           style={{ padding: '6px 14px', fontSize: '0.85rem', cursor: 'default' }}
         >
           <span className="version-dot"></span>
-          Amul Take Home Ration (THR) Engine • v3.2.0
+          Amul Take Home Ration (THR) Engine • {APP_VERSION}
         </div>
       </div>
 

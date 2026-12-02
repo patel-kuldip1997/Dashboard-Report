@@ -730,7 +730,9 @@ function WeighbridgeVendors({ vendors, setVendors }) {
 function App() {
   const checkIsAmulPath = () => {
     const p = window.location.pathname.toLowerCase();
-    return p === '/amul' || p === '/amul/' || p.startsWith('/amul/') || p.endsWith('/amul');
+    const h = window.location.hash.toLowerCase();
+    const s = window.location.search.toLowerCase();
+    return p.includes('/amul') || h.includes('/amul') || h === '#amul' || s.includes('portal=amul');
   };
 
   const [activeReport, setActiveReport] = useState(() => {
@@ -769,7 +771,11 @@ function App() {
       }
     };
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('hashchange', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('hashchange', handlePopState);
+    };
   }, []);
 
   useEffect(() => {
