@@ -15,6 +15,14 @@ import LastMileDcSummary from './components/LastMileDcSummary';
 import LastMileMissingGodowns, { findMasterMatch } from './components/LastMileMissingGodowns';
 import { DEFAULT_GODOWN_MASTER } from './data/defaultGodownMaster';
 import LiftingCommoditySummary from './components/LiftingCommoditySummary';
+import FirstMileVehicleRegistered, {
+  calculateFmVehicleRegisteredSummary,
+  buildFmVehicleVerticalSummaryRows,
+  buildFmVehicleDetailGroupedRows,
+  DEFAULT_FM_VEHICLE_SUMMARY_CONFIG,
+  DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG,
+  DEFAULT_FM_VEHICLE_DETAIL_CONFIG
+} from './components/FirstMileVehicleRegistered';
 import AmulDashboard from './components/amul/AmulDashboard';
 import { DEFAULT_REPORT_ATTRIBUTES } from './reportAttributes';
 import { APP_VERSION, RELEASE_DATE, APP_NAME, RELEASE_NOTES } from './version.js';
@@ -335,7 +343,7 @@ function MultiSelectDropdown({ options, selected, onChange, placeholder }) {
               />
               (Select All)
             </label>
-            {filteredOptions.map(opt => (
+            {filteredOptions.slice(0, 200).map(opt => (
               <label key={opt} style={{ display: 'flex', alignItems: 'center', padding: '6px', cursor: 'pointer' }}>
                   <input 
                     type="checkbox" 
@@ -346,6 +354,11 @@ function MultiSelectDropdown({ options, selected, onChange, placeholder }) {
                 {opt}
               </label>
             ))}
+            {filteredOptions.length > 200 && (
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center', padding: '6px 4px' }}>
+                Showing first 200 of {filteredOptions.length}. Search to narrow down.
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -869,6 +882,17 @@ function App() {
   const mainLiftingRef = useRef(null);
   const trackLiftingRef = useRef(null);
 
+  // First Mile Vehicle Registered States & File Refs
+  const [fmVehicleTab, setFmVehicleTab] = useState('summary');
+  const [fmVehicleStatusFilter, setFmVehicleStatusFilter] = useState('all');
+  const [fmVehicleMasterFile, setFmVehicleMasterFile] = useState(null);
+  const [fmTransporterMasterFile, setFmTransporterMasterFile] = useState(null);
+  const [fmRo4File, setFmRo4File] = useState(null);
+  const fmVehicleMasterRef = useRef(null);
+  const fmTransporterMasterRef = useRef(null);
+  const fmRo4Ref = useRef(null);
+  const fmAllFilesRef = useRef(null);
+
   // Column Configuration State
   const [columnConfig, setColumnConfig] = useState([]);
   const [showConfigModal, setShowConfigModal] = useState(false);
@@ -985,6 +1009,10 @@ function App() {
       return "Last Mile Commodity Wise Report";
     } else if (reportKey === 'epod-photo-analysis') {
       return "EPOD Photo Analysis";
+    } else if (reportKey === 'first-mile-vehicle-registered') {
+      if (tab === 'vehicles') return "First Mile - Vehicle Registered & RO4 Usage (Vehicle-Wise)";
+      if (tab === 'count-summary') return "First Mile - Vehicle Registered & RO4 Usage (Count Summary)";
+      return "First Mile - Vehicle Registered & RO4 Usage (District-Transporter Wise)";
     }
     return "Godown to Miller Trips";
   };
@@ -1008,6 +1036,9 @@ function App() {
     if (activeReport === 'lifting-report') {
       if (liftingTab === 'commodity') return `custom_report_title_${activeReport}_commodity`;
     }
+    if (activeReport === 'first-mile-vehicle-registered') {
+      return `custom_report_title_${activeReport}_${fmVehicleTab}`;
+    }
     return `custom_report_title_${activeReport}`;
   };
 
@@ -1025,7 +1056,7 @@ function App() {
 
 
     localStorage.removeItem(titleKey);
-    const currentTab = activeReport === 'last-mile-epod' ? lastMileEpodTab : (activeReport === 'lifting-report' ? liftingTab : firstMileTab);
+    const currentTab = activeReport === 'last-mile-epod' ? lastMileEpodTab : (activeReport === 'lifting-report' ? liftingTab : (activeReport === 'first-mile-vehicle-registered' ? fmVehicleTab : firstMileTab));
     const def = getDefaultReportTitle(activeReport, currentTab, rawData, tpDateFilter);
     setReportTitle(def);
     showToast('Title reset to default template.', 'info');
@@ -1040,7 +1071,7 @@ function App() {
 
 
     const savedCustomTitle = localStorage.getItem(customTitleKey);
-    const currentTab = activeReport === 'last-mile-epod' ? lastMileEpodTab : (activeReport === 'lifting-report' ? liftingTab : firstMileTab);
+    const currentTab = activeReport === 'last-mile-epod' ? lastMileEpodTab : (activeReport === 'lifting-report' ? liftingTab : (activeReport === 'first-mile-vehicle-registered' ? fmVehicleTab : firstMileTab));
     if (savedCustomTitle && savedCustomTitle.trim()) {
       setReportTitle(savedCustomTitle);
     } else {
@@ -1056,6 +1087,8 @@ function App() {
       storageKey = 'reportConfig_last-mile-epod-dc-summary_v3';
     } else if (activeReport === 'lifting-report' && liftingTab === 'commodity') {
       storageKey = 'reportConfig_lifting-commodity_v3';
+    } else if (activeReport === 'first-mile-vehicle-registered') {
+      storageKey = fmVehicleTab === 'vehicles' ? 'reportConfig_first-mile-vehicle-registered-vehicles_v5' : (fmVehicleTab === 'count-summary' ? 'reportConfig_first-mile-vehicle-registered-count-summary_v1' : 'reportConfig_first-mile-vehicle-registered-summary_v5');
     }
     const savedConfig = localStorage.getItem(storageKey);
     let defaultConf = [...DEFAULT_GM_CONFIG];
@@ -1081,6 +1114,7 @@ function App() {
     else if (activeReport === 'vehicle-assigned') defaultConf = [...DEFAULT_VEHICLE_ASSIGNED_CONFIG];
     else if (activeReport === 'weighbridge-report') defaultConf = [...DEFAULT_WEIGHBRIDGE_CONFIG];
     else if (activeReport === 'epod-photo-analysis') defaultConf = [...DEFAULT_EPOD_PHOTO_ANALYSIS_CONFIG];
+    else if (activeReport === 'first-mile-vehicle-registered') defaultConf = fmVehicleTab === 'vehicles' ? [...DEFAULT_FM_VEHICLE_DETAIL_CONFIG] : (fmVehicleTab === 'count-summary' ? [...DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG] : [...DEFAULT_FM_VEHICLE_SUMMARY_CONFIG]);
     
     // Inject custom dynamic columns from localStorage configuration
     try {
@@ -1133,7 +1167,7 @@ function App() {
     } else {
       setColumnConfig([...defaultConf]);
     }
-  }, [activeReport, firstMileTab, lastMileEpodTab, liftingTab]);
+  }, [activeReport, firstMileTab, lastMileEpodTab, liftingTab, fmVehicleTab]);
 
   const saveConfig = (newConfig) => {
     setColumnConfig(newConfig);
@@ -1146,6 +1180,8 @@ function App() {
       storageKey = 'reportConfig_last-mile-epod-dc-summary_v3';
     } else if (activeReport === 'lifting-report' && liftingTab === 'commodity') {
       storageKey = 'reportConfig_lifting-commodity_v3';
+    } else if (activeReport === 'first-mile-vehicle-registered') {
+      storageKey = fmVehicleTab === 'vehicles' ? 'reportConfig_first-mile-vehicle-registered-vehicles_v5' : (fmVehicleTab === 'count-summary' ? 'reportConfig_first-mile-vehicle-registered-count-summary_v1' : 'reportConfig_first-mile-vehicle-registered-summary_v5');
     }
     localStorage.setItem(storageKey, JSON.stringify(newConfig));
   };
@@ -1427,6 +1463,106 @@ function App() {
     });
   };
 
+  const handleQuickAssignFmFiles = (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+    let matchedCount = 0;
+    files.forEach(file => {
+      const name = String(file.name || '').toLowerCase();
+      if (name.includes('vehicle') || name.includes('vehice')) {
+        setFmVehicleMasterFile(file);
+        matchedCount++;
+      } else if (name.includes('transpoter') || name.includes('transporter')) {
+        setFmTransporterMasterFile(file);
+        matchedCount++;
+      } else if (name.includes('ro4') || name.includes('ro_4')) {
+        setFmRo4File(file);
+        matchedCount++;
+      }
+    });
+    if (matchedCount > 0) {
+      showToast(`Matched ${matchedCount} file(s) automatically.`, 'success', 2500);
+    } else {
+      showToast('Could not auto-detect file roles by name. Please select each file in its box.', 'error', 4000);
+    }
+  };
+
+  const handleProcessFmVehicleFiles = () => {
+    if (!fmVehicleMasterFile || !fmTransporterMasterFile || !fmRo4File) {
+      showToast('Please upload all 3 files: FM Vehicle Master, FM Transporter Master, and RO4.', 'error', 4000);
+      return;
+    }
+    setIsLoading(true);
+    setProgress({ percent: 5, message: 'Reading 3 Uploaded Files...' });
+    setDistrictFilter(null);
+    setVehicleFilter(null);
+    setGlobalSearchTerm('');
+    setFmVehicleStatusFilter('all');
+    setFmVehicleTab('summary');
+
+    const readAsArrayBuffer = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => resolve(e.target.result);
+      reader.onerror = e => reject(e);
+      reader.readAsArrayBuffer(file);
+    });
+
+    Promise.all([
+      readAsArrayBuffer(fmVehicleMasterFile),
+      readAsArrayBuffer(fmTransporterMasterFile),
+      readAsArrayBuffer(fmRo4File)
+    ]).then(([vmBuf, tmBuf, ro4Buf]) => {
+      setProgress({ percent: 15, message: 'Processing Master Mappings & RO4 Usage...' });
+      const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+
+      worker.onmessage = (e) => {
+        if (e.data.type === 'progress') {
+          setProgress({ percent: e.data.percent, message: e.data.message });
+          return;
+        }
+        setIsLoading(false);
+        setProgress({ percent: 100, message: 'Complete' });
+        if (e.data.type === 'error' || e.data.error) {
+          showToast(e.data.message || 'Error Processing Files', 'error', 5000);
+          setReportData(prev => ({ ...prev, 'first-mile-vehicle-registered': [] }));
+        } else {
+          const rows = e.data.data || [];
+          if (rows.length === 0) {
+            showToast('No valid registered vehicle mappings found. Please check uploaded files.', 'error', 5000);
+            setReportData(prev => ({ ...prev, 'first-mile-vehicle-registered': [] }));
+          } else {
+            if (e.data.filters) {
+              setReportFilters(prev => ({ ...prev, 'first-mile-vehicle-registered': e.data.filters }));
+            }
+            setReportData(prev => ({ ...prev, 'first-mile-vehicle-registered': rows }));
+            showToast(`Processed ${rows.length.toLocaleString()} vehicle mappings successfully!`, 'success', 3500);
+          }
+        }
+        worker.terminate();
+      };
+
+      worker.onerror = () => {
+        setIsLoading(false);
+        showToast('Failed to process files. Please check file formats.', 'error', 5000);
+        setReportData(prev => ({ ...prev, 'first-mile-vehicle-registered': [] }));
+        worker.terminate();
+      };
+
+      worker.postMessage(
+        {
+          activeReport: 'first-mile-vehicle-registered',
+          vehicleMasterData: vmBuf,
+          transporterMasterData: tmBuf,
+          ro4Data: ro4Buf
+        },
+        [vmBuf, tmBuf, ro4Buf]
+      );
+    }).catch(() => {
+      setIsLoading(false);
+      showToast('Failed to read uploaded files.', 'error', 5000);
+    });
+  };
+
   const handleSaveToHistory = async () => {
     if (rawData.length === 0) return;
     try {
@@ -1457,6 +1593,9 @@ function App() {
   }, [activeReport]);
 
   const handleOpenHistoryItem = (report) => {
+    setVehicleFilter(null);
+    setFmVehicleTab('summary');
+    setFmVehicleStatusFilter('all');
     setDistrictFilter(null);
     setFilterStatus('All');
     setDcMonthFilter(null);
@@ -2000,6 +2139,8 @@ function App() {
     setImeiStatusFilter(null);
     setLastMileEpodTab('pending');
     setLiftingTab('summary');
+    setFmVehicleTab('summary');
+    setFmVehicleStatusFilter('all');
     setFilterStatus('All');
     setDcMonthFilter(null);
     setDcDateFilter(null);
@@ -2023,12 +2164,23 @@ function App() {
   };
 
   const handleClearData = () => {
+    if (activeReport === 'first-mile-vehicle-registered') {
+      setFmVehicleMasterFile(null);
+      setFmTransporterMasterFile(null);
+      setFmRo4File(null);
+      if (fmVehicleMasterRef.current) fmVehicleMasterRef.current.value = '';
+      if (fmTransporterMasterRef.current) fmTransporterMasterRef.current.value = '';
+      if (fmRo4Ref.current) fmRo4Ref.current.value = '';
+      if (fmAllFilesRef.current) fmAllFilesRef.current.value = '';
+    }
     setDistrictFilter(null);
     setVehicleFilter(null);
     setWbIdFilter(null);
     setImeiStatusFilter(null);
     setLastMileEpodTab('pending');
     setLiftingTab('summary');
+    setFmVehicleTab('summary');
+    setFmVehicleStatusFilter('all');
     setReportData(prev => ({ ...prev, [activeReport]: [] }));
     setDcMonthFilter(null);
     setDcDateFilter(null);
@@ -2048,7 +2200,8 @@ function App() {
       (cached.uniqueDistricts && cached.uniqueDistricts.length > 0) ||
       (cached.uniqueTpDates && cached.uniqueTpDates.length > 0) ||
       (cached.uniqueWbIds && cached.uniqueWbIds.length > 0) ||
-      (cached.uniqueLrNumbers && cached.uniqueLrNumbers.length > 0)
+      (cached.uniqueLrNumbers && cached.uniqueLrNumbers.length > 0) ||
+      (cached.uniqueVehicles && cached.uniqueVehicles.length > 0)
     );
     if (hasCachedOptions) {
       return {
@@ -2060,7 +2213,7 @@ function App() {
         uniqueWbIds: cached.uniqueWbIds || [],
         uniqueImeiStatuses: cached.uniqueImeiStatuses || [],
         uniqueDistricts: cached.uniqueDistricts || [],
-        uniqueVehicles: [],
+        uniqueVehicles: cached.uniqueVehicles || [],
         uniqueLrNumbers: cached.uniqueLrNumbers || []
       };
     }
@@ -2098,6 +2251,7 @@ function App() {
       }
       if (r.imeiStatus) imeiStatuses.add(r.imeiStatus);
       if (r.district) districts.add(r.district);
+      if (r.vehicleNo && !r.isSubtotal) vehicles.add(r.vehicleNo);
       const lr = getRowLrValue(r);
       if (lr && isRowHasValidLr(r)) lrNumbers.add(lr);
     });
@@ -2327,6 +2481,14 @@ function App() {
                }
            });
            filtered = rawData.filter(row => validKeys.has(row.sortKey));
+       }
+       return filtered;
+    }
+
+    if (activeReport === 'first-mile-vehicle-registered') {
+       if (vehicleFilter !== null) {
+          const vehSet = new Set(vehicleFilter);
+          filtered = filtered.filter(row => vehSet.has(row.vehicleNo));
        }
        return filtered;
     }
@@ -2776,7 +2938,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
       groupedData.push(grandTotalRow);
     }
     return groupedData;
-  }, [rawData, filterStatus, activeReport, dcMonthFilter, dcDateFilter, epodStatusFilter, visibleColumns, globalSearchTerm, tpDateFilter, wbIdFilter, remarksFilter, imeiStatusFilter, districtFilter, firstMileTab, roTab, lastMileEpodTab, liftingTab, lrFilterMode, lrNumberFilter]);
+  }, [rawData, filterStatus, activeReport, dcMonthFilter, dcDateFilter, epodStatusFilter, visibleColumns, globalSearchTerm, tpDateFilter, wbIdFilter, remarksFilter, imeiStatusFilter, districtFilter, vehicleFilter, firstMileTab, roTab, lastMileEpodTab, liftingTab, lrFilterMode, lrNumberFilter]);
 
   // Reset pagination when data or filters change
   useEffect(() => {
@@ -2862,6 +3024,211 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
     } else if (displayData.length === 0) return;
 
     const wb = XLSX.utils.book_new();
+
+    if (activeReport === 'first-mile-vehicle-registered') {
+      const statusFiltered = fmVehicleStatusFilter === 'unused'
+        ? displayData.filter(r => !r.isUsedInRo4)
+        : fmVehicleStatusFilter === 'branch_unused'
+          ? displayData.filter(r => (Number(r.ro4OwnBranchTrips) || 0) === 0)
+          : fmVehicleStatusFilter === 'used'
+            ? displayData.filter(r => (Number(r.ro4OwnBranchTrips) || 0) > 0)
+            : fmVehicleStatusFilter === 'multi_mapped'
+              ? displayData.filter(r => r.isMultiMapped)
+              : fmVehicleStatusFilter === 'alerts'
+                ? displayData.filter(r => r.hasNameMismatch || r.isCrossDistrictUsed || r.isMultiMapped || r.hasUnmatchedBranch)
+                : displayData;
+
+      const summarySource = (fmVehicleStatusFilter === 'alerts' || fmVehicleStatusFilter === 'multi_mapped') ? statusFiltered : displayData;
+      const { rows: summaryRows } = calculateFmVehicleRegisteredSummary(summarySource);
+      const verticalSumRows = buildFmVehicleVerticalSummaryRows(summaryRows);
+      const sumCols = (fmVehicleTab === 'summary' && visibleColumns && visibleColumns.length > 0)
+        ? visibleColumns
+        : DEFAULT_FM_VEHICLE_SUMMARY_CONFIG;
+
+      const uniqueFmVehCount = new Set(displayData.map(r => r.vehicleNorm || r.vehicleNo)).size;
+
+      // Sheet 1: District Transporter Summary (Vertical: 1 vehicle per row so Excel AutoFilter filters any Used/Unused vehicle!)
+      const sumWsData = [
+        [reportTitle || 'First Mile - Vehicle Registered & RO4 Usage'],
+        [`Generated on ${new Date().toLocaleDateString('en-GB')} | Unique Registered Vehicles: ${uniqueFmVehCount} | District Mappings: ${displayData.length}`],
+        [],
+        sumCols.map(c => c.label)
+      ];
+      verticalSumRows.forEach(r => {
+        if (r.isSubtotal) {
+          sumWsData.push(sumCols.map(c => {
+            if (c.id === 'srNo') return '';
+            if (c.id === 'district') return r.district;
+            if (c.id === 'transporterName') return r.transporterName || '';
+            if (['registeredCount', 'usedCount', 'unusedCount', 'usagePercent', 'ro4Trips'].includes(c.id)) return r[c.id];
+            return '';
+          }));
+        } else {
+          sumWsData.push(sumCols.map(c => {
+            if (c.id === 'srNo') return r.districtSr;
+            if (c.id === 'district' || c.id === 'transporterName') return r[c.id] ?? '';
+            if (['registeredCount', 'usedCount', 'unusedCount', 'usagePercent', 'ro4Trips'].includes(c.id)) {
+              return r.isFirstInGroup ? (r[c.id] ?? '') : '';
+            }
+            return r[c.id] ?? '';
+          }));
+        }
+      });
+      const wsSum = XLSX.utils.aoa_to_sheet(sumWsData);
+      wsSum['!cols'] = sumCols.map(c => {
+        if (c.id === 'srNo') return { wch: 8 };
+        if (c.id === 'district') return { wch: 20 };
+        if (c.id === 'transporterName') return { wch: 32 };
+        if (c.id === 'usedVehiclesWithCount' || c.id === 'unusedVehiclesList') return { wch: 24 };
+        return { wch: 18 };
+      });
+      if (sumWsData.length > 4 && sumCols.length > 0) {
+        wsSum['!autofilter'] = {
+          ref: XLSX.utils.encode_range({
+            s: { r: 3, c: 0 },
+            e: { r: sumWsData.length - 1, c: sumCols.length - 1 }
+          })
+        };
+      }
+      XLSX.utils.book_append_sheet(wb, wsSum, 'District Transporter Summary');
+
+      // Sheet 2: Count Only Summary (1 row per District-Transporter with District Totals & Grand Total)
+      const countCols = (fmVehicleTab === 'count-summary' && visibleColumns && visibleColumns.length > 0)
+        ? visibleColumns
+        : DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG;
+      const countWsData = [
+        [`${reportTitle || 'First Mile - Vehicle Registered & RO4 Usage'} (Count Summary)`],
+        [`Generated on ${new Date().toLocaleDateString('en-GB')} | Unique Registered Vehicles: ${uniqueFmVehCount} | District Mappings: ${displayData.length}`],
+        [],
+        countCols.map(c => c.label)
+      ];
+      const countMerges = [];
+      const countSrColIdx = countCols.findIndex(c => c.id === 'srNo');
+      const countDistColIdx = countCols.findIndex(c => c.id === 'district');
+      summaryRows.forEach(r => {
+        if (r.isSubtotal) {
+          countWsData.push(countCols.map(c => {
+            if (c.id === 'srNo') return '';
+            if (c.id === 'district') return r.district;
+            if (c.id === 'transporterName') return r.transporterName || '';
+            if (['registeredCount', 'usedCount', 'unusedCount', 'usagePercent'].includes(c.id)) return r[c.id];
+            return '';
+          }));
+        } else {
+          const rowIdx = countWsData.length;
+          if (r.isFirstInDistrict && (r.districtRowSpan || 1) > 1) {
+            if (countSrColIdx !== -1) {
+              countMerges.push({ s: { r: rowIdx, c: countSrColIdx }, e: { r: rowIdx + r.districtRowSpan - 1, c: countSrColIdx } });
+            }
+            if (countDistColIdx !== -1) {
+              countMerges.push({ s: { r: rowIdx, c: countDistColIdx }, e: { r: rowIdx + r.districtRowSpan - 1, c: countDistColIdx } });
+            }
+          }
+          countWsData.push(countCols.map(c => {
+            if (c.id === 'srNo') return r.isFirstInDistrict ? r.districtSr : '';
+            if (c.id === 'district') return r.isFirstInDistrict ? (r.district ?? '') : '';
+            return r[c.id] ?? '';
+          }));
+        }
+      });
+      const wsCount = XLSX.utils.aoa_to_sheet(countWsData);
+      if (countMerges.length > 0) {
+        wsCount['!merges'] = countMerges;
+      }
+      wsCount['!cols'] = countCols.map(c => {
+        if (c.id === 'srNo') return { wch: 8 };
+        if (c.id === 'district') return { wch: 20 };
+        if (c.id === 'transporterName') return { wch: 34 };
+        return { wch: 18 };
+      });
+      if (countMerges.length === 0 && countWsData.length > 4 && countCols.length > 0) {
+        wsCount['!autofilter'] = {
+          ref: XLSX.utils.encode_range({
+            s: { r: 3, c: 0 },
+            e: { r: countWsData.length - 1, c: countCols.length - 1 }
+          })
+        };
+      }
+      XLSX.utils.book_append_sheet(wb, wsCount, 'Count Only Summary');
+
+      // Sheet 2: Clean flat 1-vehicle-per-row sheet for effortless Excel AutoFilter (Used / Unused / Vehicle / District)
+      const filterableHeaders = [
+        'Sr. No.',
+        'District',
+        'Transporter Name',
+        'Mapping ID',
+        'Vehicle Number',
+        'Status (Used/Unused)',
+        'RO4 Usage Detail',
+        'Branch Trips (RO4)',
+        'Total RO4 Trips',
+        'Mapped Districts',
+        'Capacity (MT)'
+      ];
+      const filterableData = [filterableHeaders];
+      statusFiltered.forEach((r, idx) => {
+        const simpleStatus = (Number(r.ro4OwnBranchTrips) || 0) > 0 ? 'Used' : 'Unused';
+        filterableData.push([
+          idx + 1,
+          r.district || '',
+          r.transporterName || '',
+          r.branchKey || '',
+          r.vehicleNo || '',
+          simpleStatus,
+          r.usageStatus || '',
+          r.ro4OwnBranchTrips ?? 0,
+          r.ro4TotalTrips ?? 0,
+          r.allMappedDistricts || r.district || '',
+          r.capacityMt || ''
+        ]);
+      });
+      const wsFilterable = XLSX.utils.aoa_to_sheet(filterableData);
+      wsFilterable['!cols'] = [
+        { wch: 8 },
+        { wch: 18 },
+        { wch: 32 },
+        { wch: 14 },
+        { wch: 16 },
+        { wch: 18 },
+        { wch: 22 },
+        { wch: 16 },
+        { wch: 15 },
+        { wch: 34 },
+        { wch: 14 }
+      ];
+      if (wsFilterable['!ref']) wsFilterable['!autofilter'] = { ref: wsFilterable['!ref'] };
+      XLSX.utils.book_append_sheet(wb, wsFilterable, 'Vehicle Usage Filterable');
+
+      // Sheet 3: Vehicle Wise Detail (grouped by District with District Totals & Grand Total)
+      const detCols = (fmVehicleTab === 'vehicles' && visibleColumns && visibleColumns.length > 0)
+        ? visibleColumns
+        : DEFAULT_FM_VEHICLE_DETAIL_CONFIG.filter(c => c.visible !== false);
+      const detWsData = [detCols.map(c => c.label)];
+      const groupedDetailRows = buildFmVehicleDetailGroupedRows(statusFiltered);
+      groupedDetailRows.forEach(r => {
+        if (r.isSubtotal) {
+          detWsData.push(detCols.map((c, idx) => {
+            if (idx === 0) return r.district;
+            if (idx === detCols.length - 1) return r.vehicleCountLabel;
+            return '';
+          }));
+        } else {
+          detWsData.push(detCols.map(c => (c.id === 'srNo' ? r.srNo : (r[c.id] ?? ''))));
+        }
+      });
+      const wsDet = XLSX.utils.aoa_to_sheet(detWsData);
+      wsDet['!cols'] = detCols.map(c => {
+        if (c.id === 'srNo') return { wch: 8 };
+        if (c.id === 'transporterName' || c.id === 'allMappedDistricts' || c.id === 'vmTransporterName' || c.id === 'ro4DistrictSummary' || c.id === 'remarks') return { wch: 30 };
+        return { wch: 16 };
+      });
+      if (wsDet['!ref']) wsDet['!autofilter'] = { ref: wsDet['!ref'] };
+      XLSX.utils.book_append_sheet(wb, wsDet, 'Vehicle Wise Detail');
+
+      const safeTitle = (reportTitle || 'First_Mile_Vehicle_Registered').replace(/[^a-z0-9]/gi, '_');
+      XLSX.writeFile(wb, `GSCSCL_${safeTitle}.xlsx`);
+      return;
+    }
 
     if (activeReport === 'lifting-report' && liftingTab === 'commodity') {
       const { rows } = calculateLiftingCommoditySummary(filteredLiftingData);
@@ -3212,7 +3579,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
       if (filteredLiftingData.length === 0) return;
       if (activeReport !== 'lifting-report' && filteredLastMileData.length === 0) return;
     } else if (displayData.length === 0) return;
-    const defaultForReport = (activeReport === 'lifting-report' || activeReport === 'vehicle-assigned' || activeReport === 'multi-trip-analysis' || activeReport === 'last-mile-imei' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'last-mile-commodity' || activeReport === 'ro-allocation-dsm' || visibleColumns.length > 7) ? 'landscape' : 'portrait';
+    const defaultForReport = (activeReport === 'lifting-report' || activeReport === 'vehicle-assigned' || (activeReport === 'first-mile-vehicle-registered' && fmVehicleTab !== 'count-summary') || activeReport === 'multi-trip-analysis' || activeReport === 'last-mile-imei' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'last-mile-commodity' || activeReport === 'ro-allocation-dsm' || visibleColumns.length > 7) ? 'landscape' : 'portrait';
     setPdfOrientation(defaultForReport);
     setShowPdfOrientationModal(true);
   };
@@ -3445,6 +3812,205 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
     };
 
     drawHeader();
+
+    if (activeReport === 'first-mile-vehicle-registered') {
+      const statusFiltered = fmVehicleStatusFilter === 'unused'
+        ? displayData.filter(r => !r.isUsedInRo4)
+        : fmVehicleStatusFilter === 'branch_unused'
+          ? displayData.filter(r => (Number(r.ro4OwnBranchTrips) || 0) === 0)
+          : fmVehicleStatusFilter === 'used'
+            ? displayData.filter(r => (Number(r.ro4OwnBranchTrips) || 0) > 0)
+            : fmVehicleStatusFilter === 'multi_mapped'
+              ? displayData.filter(r => r.isMultiMapped)
+              : fmVehicleStatusFilter === 'alerts'
+                ? displayData.filter(r => r.hasNameMismatch || r.isCrossDistrictUsed || r.isMultiMapped || r.hasUnmatchedBranch)
+                : displayData;
+
+      const drawWatermarkAndFooter = (data) => {
+        doc.setGState(new doc.GState({ opacity: 0.15 }));
+        doc.setFontSize(80);
+        doc.setTextColor(150, 150, 150);
+        doc.setFont("helvetica", "bold");
+        const companyTitleStr = localStorage.getItem('companyTitle');
+        const defaultWatermark = companyTitleStr === null ? "FarEye" : (companyTitleStr ? companyTitleStr.split(' ')[0] : "");
+        if (defaultWatermark.trim() !== '') {
+          const textWidth = doc.getTextWidth(defaultWatermark);
+          doc.text(defaultWatermark, (pageWidth - textWidth) / 2, pageHeight / 2);
+        }
+        doc.setGState(new doc.GState({ opacity: 1.0 }));
+        doc.setLineWidth(0.5);
+        doc.setDrawColor(200, 200, 200);
+        doc.line(14, pageHeight - 15, pageWidth - 14, pageHeight - 15);
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(100, 100, 100);
+        doc.text("Page " + data.pageNumber, pageWidth - 14, pageHeight - 10, { align: 'right' });
+      };
+
+      if (fmVehicleTab === 'summary' || fmVehicleTab === 'count-summary') {
+        const summarySource = (fmVehicleStatusFilter === 'alerts' || fmVehicleStatusFilter === 'multi_mapped') ? statusFiltered : displayData;
+        const { rows: summaryRows } = calculateFmVehicleRegisteredSummary(summarySource);
+        const rowsForPdf = fmVehicleTab === 'summary' ? buildFmVehicleVerticalSummaryRows(summaryRows) : summaryRows;
+        const activeCols = (visibleColumns && visibleColumns.length > 0) ? visibleColumns : (fmVehicleTab === 'count-summary' ? DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG : DEFAULT_FM_VEHICLE_SUMMARY_CONFIG);
+        const numericCols = ['registeredCount', 'usedCount', 'unusedCount', 'usagePercent', 'ro4Trips'];
+        const firstMetricIdx = activeCols.findIndex(c => numericCols.includes(c.id));
+        const leadingSpan = firstMetricIdx > 0 ? firstMetricIdx : 1;
+        const pdfBody = [];
+        const MAX_SAFE_PDF_ROWSPAN = 14;
+
+        rowsForPdf.forEach(r => {
+          if (r.isGrandTotal) {
+            if (firstMetricIdx > 0) {
+              const cells = [{ content: r.district || 'Grand Total', colSpan: leadingSpan, styles: { halign: 'center', fontStyle: 'bold', fillColor: [252, 213, 180], textColor: [0, 0, 0] } }];
+              activeCols.slice(firstMetricIdx).forEach(c => {
+                cells.push({ content: numericCols.includes(c.id) ? String(r[c.id] ?? '') : '', styles: { halign: 'center', fontStyle: 'bold', fillColor: [252, 213, 180], textColor: [0, 0, 0] } });
+              });
+              pdfBody.push(cells);
+            } else {
+              pdfBody.push(activeCols.map(c => ({ content: c.id === 'district' ? (r.district || 'Grand Total') : (numericCols.includes(c.id) ? String(r[c.id] ?? '') : ''), styles: { halign: 'center', fontStyle: 'bold', fillColor: [252, 213, 180], textColor: [0, 0, 0] } })));
+            }
+          } else if (r.isSubtotal) {
+            if (firstMetricIdx > 0) {
+              const cells = [{ content: r.district, colSpan: leadingSpan, styles: { halign: 'left', fontStyle: 'bold', fillColor: [217, 217, 217], textColor: [0, 0, 0] } }];
+              activeCols.slice(firstMetricIdx).forEach(c => {
+                cells.push({ content: numericCols.includes(c.id) ? String(r[c.id] ?? '') : '', styles: { halign: 'center', fontStyle: 'bold', fillColor: [217, 217, 217], textColor: [0, 0, 0] } });
+              });
+              pdfBody.push(cells);
+            } else {
+              pdfBody.push(activeCols.map(c => ({ content: c.id === 'district' ? r.district : (numericCols.includes(c.id) ? String(r[c.id] ?? '') : ''), styles: { halign: 'center', fontStyle: 'bold', fillColor: [217, 217, 217], textColor: [0, 0, 0] } })));
+            }
+          } else {
+            const isVerticalMode = fmVehicleTab === 'summary';
+            const distSpan = r.districtRowSpan || 1;
+            const transSpan = isVerticalMode ? (r.transporterRowSpan || 1) : 1;
+            const isFirstTrans = isVerticalMode ? Boolean(r.isFirstInTransporter) : true;
+            const isLastTrans = isVerticalMode ? Boolean(r.isLastInTransporter) : true;
+            const rowCells = [];
+
+            activeCols.forEach(c => {
+              const isNum = numericCols.includes(c.id) || c.id === 'srNo';
+              if (c.id === 'srNo' || c.id === 'district') {
+                const textVal = c.id === 'srNo' ? String(r.districtSr ?? '') : String(r.district ?? '');
+                if (distSpan > 1 && distSpan <= MAX_SAFE_PDF_ROWSPAN) {
+                  if (!r.isFirstInDistrict) return;
+                  rowCells.push({
+                    content: textVal,
+                    rowSpan: distSpan,
+                    styles: { halign: isNum ? 'center' : 'left', valign: 'middle', fontStyle: 'bold' }
+                  });
+                } else if (distSpan > MAX_SAFE_PDF_ROWSPAN) {
+                  rowCells.push({
+                    content: r.isFirstInDistrict ? textVal : '',
+                    styles: {
+                      halign: isNum ? 'center' : 'left',
+                      fontStyle: 'bold',
+                      lineWidth: { top: r.isFirstInDistrict ? 0.1 : 0, bottom: r.isLastInDistrict ? 0.1 : 0, left: 0.1, right: 0.1 }
+                    }
+                  });
+                } else {
+                  rowCells.push({ content: textVal, styles: { halign: isNum ? 'center' : 'left', fontStyle: 'bold' } });
+                }
+                return;
+              }
+
+              if (c.id === 'usedVehiclesWithCount' || c.id === 'unusedVehiclesList') {
+                rowCells.push({ content: String(r[c.id] ?? ''), styles: { halign: 'left' } });
+                return;
+              }
+
+              if (transSpan > 1 && transSpan <= MAX_SAFE_PDF_ROWSPAN) {
+                if (!isFirstTrans) return;
+                rowCells.push({
+                  content: String(r[c.id] ?? ''),
+                  rowSpan: transSpan,
+                  styles: { halign: isNum ? 'center' : 'left', valign: 'middle' }
+                });
+              } else if (transSpan > MAX_SAFE_PDF_ROWSPAN) {
+                rowCells.push({
+                  content: isFirstTrans ? String(r[c.id] ?? '') : '',
+                  styles: {
+                    halign: isNum ? 'center' : 'left',
+                    lineWidth: { top: isFirstTrans ? 0.1 : 0, bottom: isLastTrans ? 0.1 : 0, left: 0.1, right: 0.1 }
+                  }
+                });
+              } else {
+                rowCells.push({ content: String(r[c.id] ?? ''), styles: { halign: isNum ? 'center' : 'left' } });
+              }
+            });
+            pdfBody.push(rowCells);
+          }
+        });
+
+        const colStyles = {};
+        activeCols.forEach((c, idx) => {
+          if (c.id === 'srNo') colStyles[idx] = { halign: 'center', cellWidth: 10 };
+          else if (numericCols.includes(c.id)) colStyles[idx] = { halign: 'center' };
+        });
+
+        autoTable(doc, {
+          head: [activeCols.map(c => c.label)],
+          body: pdfBody,
+          startY: 35,
+          theme: 'grid',
+          styles: { fontSize: fmVehicleTab === 'count-summary' ? 8 : 6.5, cellPadding: fmVehicleTab === 'count-summary' ? 2 : 1.5, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.1, overflow: 'linebreak' },
+          headStyles: { fillColor: [180, 198, 231], textColor: [15, 23, 42], fontStyle: 'bold', halign: 'center', valign: 'middle' },
+          columnStyles: colStyles,
+          margin: { left: 6, right: 6, top: 10, bottom: 15 },
+          didDrawPage: drawWatermarkAndFooter
+        });
+      } else {
+        const activeCols = (visibleColumns && visibleColumns.length > 0) ? visibleColumns : DEFAULT_FM_VEHICLE_DETAIL_CONFIG.filter(c => c.visible !== false);
+        const groupedDetailRows = buildFmVehicleDetailGroupedRows(statusFiltered);
+        const pdfBody = [];
+        groupedDetailRows.forEach(r => {
+          if (r.isSubtotal) {
+            const fillColor = r.isGrandTotal ? [252, 213, 180] : [217, 217, 217];
+            if (activeCols.length > 1) {
+              pdfBody.push([
+                {
+                  content: r.district,
+                  colSpan: activeCols.length - 1,
+                  styles: { halign: r.isGrandTotal ? 'center' : 'left', fontStyle: 'bold', fillColor, textColor: [0, 0, 0] }
+                },
+                {
+                  content: r.vehicleCountLabel,
+                  styles: { halign: 'center', fontStyle: 'bold', fillColor, textColor: [0, 0, 0] }
+                }
+              ]);
+            } else {
+              pdfBody.push([{ content: `${r.district} (${r.vehicleCountLabel})`, styles: { halign: 'left', fontStyle: 'bold', fillColor, textColor: [0, 0, 0] } }]);
+            }
+          } else {
+            pdfBody.push(
+              activeCols.map(c => {
+                const val = c.id === 'srNo' ? String(r.srNo) : String(r[c.id] ?? '');
+                const isCenter = ['srNo', 'ro4OwnBranchTrips', 'ro4TotalTrips', 'capacityMt'].includes(c.id);
+                const cellStyle = { halign: isCenter ? 'center' : 'left' };
+                if (c.id === 'usageStatus') {
+                  cellStyle.textColor = r.usageStatus === 'Unused in RO4' ? [220, 38, 38] : (r.usageStatus === 'Used in RO4' ? [5, 150, 105] : [217, 119, 6]);
+                  cellStyle.fontStyle = 'bold';
+                }
+                return { content: val, styles: cellStyle };
+              })
+            );
+          }
+        });
+
+        autoTable(doc, {
+          head: [activeCols.map(c => c.label)],
+          body: pdfBody,
+          startY: 35,
+          theme: 'grid',
+          styles: { fontSize: fmVehicleTab === 'count-summary' ? 8 : 6.5, cellPadding: fmVehicleTab === 'count-summary' ? 2 : 1.5, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.1, overflow: 'linebreak' },
+          headStyles: { fillColor: [180, 198, 231], textColor: [15, 23, 42], fontStyle: 'bold', halign: 'center', valign: 'middle' },
+          margin: { left: 6, right: 6, top: 10, bottom: 15 },
+          didDrawPage: drawWatermarkAndFooter
+        });
+      }
+
+      doc.save(`GSCSCL_${(reportTitle || 'First_Mile_Vehicle_Registered').replace(/[^a-z0-9]/gi, '_')}.pdf`);
+      return;
+    }
 
     if (activeReport === 'lifting-report' && liftingTab === 'commodity') {
       const { rows } = calculateLiftingCommoditySummary(filteredLiftingData);
@@ -4349,6 +4915,13 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                   <span>Vehicle Assigned</span>
                 </div>
                 <div 
+                  className={`nav-item ${activeReport === 'first-mile-vehicle-registered' ? 'active' : ''}`}
+                  onClick={() => handleMenuClick('first-mile-vehicle-registered')}
+                >
+                  <Truck className="nav-icon" size={16} />
+                  <span>First Mile Vehicle Registered</span>
+                </div>
+                <div 
                   className={`nav-item ${activeReport === 'weighbridge-report' ? 'active' : ''}`}
                   onClick={() => handleMenuClick('weighbridge-report')}
                 >
@@ -4584,7 +5157,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
           {activeReport === 'customize-report' && <CustomizeReport />}
 
         {/* Render content based on active report */}
-        {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis') && (
+        {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'first-mile-vehicle-registered' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis') && (
           <>
             <div className="page-header">
               <div style={{ flex: 1, maxWidth: '72%' }}>
@@ -4769,7 +5342,138 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               </div>
             )}
 
-            {!isLoading && rawData.length === 0 && activeReport !== 'lifting-report' && activeReport !== 'eta-route' && activeReport !== 'last-mile-commodity' && activeReport !== 'last-mile-epod' && (
+            {!isLoading && rawData.length === 0 && activeReport === 'first-mile-vehicle-registered' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
+                {/* Quick Drop / Multi-Select All 3 Files */}
+                <div
+                  className="glass-panel"
+                  style={{
+                    padding: '16px 20px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                    border: '1px dashed rgba(59, 130, 246, 0.45)',
+                    background: 'rgba(59, 130, 246, 0.05)'
+                  }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleQuickAssignFmFiles(e.dataTransfer.files);
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: '600', fontSize: '0.95rem', color: 'var(--text-main)' }}>
+                      Quick Upload All 3 Files Together (Optional)
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      Drag &amp; drop or select FM_Vehicle_Master, FM_Transpoter_Master, and RO4 together — auto-detected by filename.
+                    </div>
+                  </div>
+                  <div>
+                    <input
+                      type="file"
+                      multiple
+                      ref={fmAllFilesRef}
+                      onChange={(e) => handleQuickAssignFmFiles(e.target.files)}
+                      accept=".xlsx, .xls, .csv"
+                      style={{ display: 'none' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => fmAllFilesRef.current?.click()}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <UploadCloud size={16} />
+                      Select All 3 Files
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3 Individual Upload Boxes */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px', width: '100%' }}>
+                  <div
+                    className="upload-area glass-panel"
+                    style={{ cursor: 'pointer', borderColor: fmVehicleMasterFile ? 'rgba(16, 185, 129, 0.5)' : undefined }}
+                    onClick={() => fmVehicleMasterRef.current?.click()}
+                  >
+                    <input
+                      type="file"
+                      ref={fmVehicleMasterRef}
+                      onChange={(e) => { if (e.target.files?.[0]) setFmVehicleMasterFile(e.target.files[0]); }}
+                      accept=".xlsx, .xls, .csv"
+                      style={{ display: 'none' }}
+                    />
+                    <Truck className="upload-icon" style={{ color: fmVehicleMasterFile ? '#10b981' : undefined }} />
+                    <h3 className="upload-title">1. FM Vehicle Master</h3>
+                    <p className="upload-subtitle" style={{ color: fmVehicleMasterFile ? '#10b981' : 'var(--text-muted)', fontWeight: fmVehicleMasterFile ? '600' : 'normal' }}>
+                      {fmVehicleMasterFile ? `✓ ${fmVehicleMasterFile.name}` : 'Upload FM_Vehicle_Master (.csv / .xlsx)'}
+                    </p>
+                  </div>
+
+                  <div
+                    className="upload-area glass-panel"
+                    style={{ cursor: 'pointer', borderColor: fmTransporterMasterFile ? 'rgba(16, 185, 129, 0.5)' : undefined }}
+                    onClick={() => fmTransporterMasterRef.current?.click()}
+                  >
+                    <input
+                      type="file"
+                      ref={fmTransporterMasterRef}
+                      onChange={(e) => { if (e.target.files?.[0]) setFmTransporterMasterFile(e.target.files[0]); }}
+                      accept=".xlsx, .xls, .csv"
+                      style={{ display: 'none' }}
+                    />
+                    <Building2 className="upload-icon" style={{ color: fmTransporterMasterFile ? '#10b981' : undefined }} />
+                    <h3 className="upload-title">2. FM Transporter Master</h3>
+                    <p className="upload-subtitle" style={{ color: fmTransporterMasterFile ? '#10b981' : 'var(--text-muted)', fontWeight: fmTransporterMasterFile ? '600' : 'normal' }}>
+                      {fmTransporterMasterFile ? `✓ ${fmTransporterMasterFile.name}` : 'Upload FM_Transpoter_Master (.csv / .xlsx)'}
+                    </p>
+                  </div>
+
+                  <div
+                    className="upload-area glass-panel"
+                    style={{ cursor: 'pointer', borderColor: fmRo4File ? 'rgba(16, 185, 129, 0.5)' : undefined }}
+                    onClick={() => fmRo4Ref.current?.click()}
+                  >
+                    <input
+                      type="file"
+                      ref={fmRo4Ref}
+                      onChange={(e) => { if (e.target.files?.[0]) setFmRo4File(e.target.files[0]); }}
+                      accept=".xlsx, .xls, .csv"
+                      style={{ display: 'none' }}
+                    />
+                    <FileSpreadsheet className="upload-icon" style={{ color: fmRo4File ? '#10b981' : undefined }} />
+                    <h3 className="upload-title">3. RO4 Raw Data</h3>
+                    <p className="upload-subtitle" style={{ color: fmRo4File ? '#10b981' : 'var(--text-muted)', fontWeight: fmRo4File ? '600' : 'normal' }}>
+                      {fmRo4File ? `✓ ${fmRo4File.name}` : 'Upload RO4 (.xlsx / .csv)'}
+                    </p>
+                  </div>
+                </div>
+
+                {(fmVehicleMasterFile || fmTransporterMasterFile || fmRo4File) && (
+                  <div style={{ width: '100%', textAlign: 'center', marginTop: '8px' }}>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={!fmVehicleMasterFile || !fmTransporterMasterFile || !fmRo4File}
+                      onClick={handleProcessFmVehicleFiles}
+                      style={{
+                        padding: '14px 40px',
+                        fontSize: '1.1rem',
+                        opacity: (!fmVehicleMasterFile || !fmTransporterMasterFile || !fmRo4File) ? 0.5 : 1,
+                        cursor: (!fmVehicleMasterFile || !fmTransporterMasterFile || !fmRo4File) ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      Generate Vehicle Registered Report
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!isLoading && rawData.length === 0 && activeReport !== 'lifting-report' && activeReport !== 'eta-route' && activeReport !== 'last-mile-commodity' && activeReport !== 'last-mile-epod' && activeReport !== 'first-mile-vehicle-registered' && (
               <div 
                 className={`upload-area ${isDragging ? 'active' : ''} glass-panel`}
                 onDragOver={handleDragOver}
@@ -5200,7 +5904,20 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                             />
                         )}
                       </>
-                    ) : activeReport === 'last-mile-commodity' ? (<>
+                    ) : activeReport === 'first-mile-vehicle-registered' ? (<>
+                      <MultiSelectDropdown 
+                        placeholder="District" 
+                        options={uniqueDistricts} 
+                        selected={districtFilter} 
+                        onChange={setDistrictFilter} 
+                      />
+                      <MultiSelectDropdown 
+                        placeholder="Vehicle" 
+                        options={uniqueVehicles} 
+                        selected={vehicleFilter} 
+                        onChange={setVehicleFilter} 
+                      />
+                    </>) : activeReport === 'last-mile-commodity' ? (<>
                       <MultiSelectDropdown 
                           placeholder="District" 
                           options={uniqueDistricts} 
@@ -5283,7 +6000,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                   })()
                 )}
 
-                {(displayData.length === 0 && !(activeReport === 'last-mile-epod' && (lastMileEpodTab === 'trips-summary' || lastMileEpodTab === 'dc-summary' || lastMileEpodTab === 'missing-godowns') && filteredLastMileData.length > 0) && !(activeReport === 'lifting-report' && liftingTab === 'commodity' && filteredLiftingData.length > 0)) ? (
+                {(displayData.length === 0 && activeReport !== 'first-mile-vehicle-registered' && !(activeReport === 'last-mile-epod' && (lastMileEpodTab === 'trips-summary' || lastMileEpodTab === 'dc-summary' || lastMileEpodTab === 'missing-godowns') && filteredLastMileData.length > 0) && !(activeReport === 'lifting-report' && liftingTab === 'commodity' && filteredLiftingData.length > 0)) ? (
                   <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)' }}>
                     <AlertCircle size={48} style={{ opacity: 0.3, margin: '0 auto 16px' }} />
                     <p style={{ fontSize: '1.1rem' }}>No trips found for the selected filter.</p>
@@ -5294,6 +6011,17 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                   <GpsAnalysisDashboard data={rawData} />
                 ) : activeReport === 'epod-photo-analysis' ? (
                   <EpodPhotoAnalysisDashboard data={displayData} rawData={rawData} />
+                ) : activeReport === 'first-mile-vehicle-registered' ? (
+                  <FirstMileVehicleRegistered
+                    records={displayData}
+                    stats={reportFilters['first-mile-vehicle-registered']?.stats || null}
+                    activeTab={fmVehicleTab}
+                    setActiveTab={setFmVehicleTab}
+                    statusFilter={fmVehicleStatusFilter}
+                    setStatusFilter={setFmVehicleStatusFilter}
+                    visibleColumns={visibleColumns}
+                    onQuickFilterSearch={(term) => setGlobalSearchTerm(term)}
+                  />
                 ) : activeReport === 'vehicle-assigned' ? (
                   <div className="table-container" style={{ marginTop: 0 }}>
                     <table>
@@ -5861,6 +6589,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                     else if (activeReport === 'vehicle-assigned') defaultConf = DEFAULT_VEHICLE_ASSIGNED_CONFIG;
                     else if (activeReport === 'weighbridge-report') defaultConf = DEFAULT_WEIGHBRIDGE_CONFIG;
                     else if (activeReport === 'epod-photo-analysis') defaultConf = DEFAULT_EPOD_PHOTO_ANALYSIS_CONFIG;
+                    else if (activeReport === 'first-mile-vehicle-registered') defaultConf = fmVehicleTab === 'vehicles' ? DEFAULT_FM_VEHICLE_DETAIL_CONFIG : (fmVehicleTab === 'count-summary' ? DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG : DEFAULT_FM_VEHICLE_SUMMARY_CONFIG);
                     saveConfig(defaultConf.map(c => ({...c})));
                   }}>Reset</button>
                 <button className="btn-primary" onClick={() => setShowConfigModal(false)}>Done</button>

@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { processFirstMileVehicleRegisteredData } from './utils/firstMileVehicleProcessor.js';
 
 const calculatePendingDays = (dateString) => {
   if (!dateString || dateString === 'PENDING') return '';
@@ -51,6 +52,22 @@ const cleanImageUrl = (raw) => {
 
 self.onmessage = async (e) => {
   const { data, trackingData, activeReport, etaApiKey, etaVehicleType, weighbridgeVendors, customAttributes } = e.data;
+
+  if (activeReport === 'first-mile-vehicle-registered') {
+    try {
+      const result = processFirstMileVehicleRegisteredData({
+        vehicleMasterData: e.data.vehicleMasterData,
+        transporterMasterData: e.data.transporterMasterData,
+        ro4Data: e.data.ro4Data,
+        onProgress: (percent, message) => self.postMessage({ type: 'progress', percent, message })
+      });
+      self.postMessage({ type: 'success', data: result.records, filters: result.filters });
+    } catch (err) {
+      console.error('FM Vehicle Registered Worker Error:', err);
+      self.postMessage({ type: 'error', message: err.message || 'Failed to process First Mile Vehicle Registered files' });
+    }
+    return;
+  }
   
   // Helper to get dynamically resolved aliases for an attribute
   const getAliases = (attributeName) => {
