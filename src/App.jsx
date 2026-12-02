@@ -24,6 +24,7 @@ import FirstMileVehicleRegistered, {
   DEFAULT_FM_VEHICLE_DETAIL_CONFIG
 } from './components/FirstMileVehicleRegistered';
 import AmulDashboard from './components/amul/AmulDashboard';
+import WelcomeStudioDashboard, { StudioCategoryIcon } from './components/StudioGraphics';
 import { DEFAULT_REPORT_ATTRIBUTES } from './reportAttributes';
 import { APP_VERSION, RELEASE_DATE, APP_NAME, RELEASE_NOTES } from './version.js';
 
@@ -4711,14 +4712,16 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
           <div className="sidebar-header">
             <div className="sidebar-header-top">
               <div className="logo-container" onClick={() => handleMenuClick('amul-welcome')} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <img src="/amul-logo.svg" alt="Amul Logo" style={{ height: '38px', objectFit: 'contain' }} />
+                <span className="sidebar-logo-frame">
+                  <img src="/amul-logo.svg" alt="Amul Logo" style={{ height: '30px', objectFit: 'contain' }} />
+                </span>
               </div>
               <button className="close-btn" onClick={() => setSidebarOpen(false)} title="Close Sidebar">
-                <Menu size={20} />
+                <Menu size={18} />
               </button>
             </div>
             <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em' }}>THR Analytics Portal</span>
+              <span style={{ fontSize: '0.7rem', color: '#94A3B8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.07em' }}>THR Analytics Studio</span>
               <div className="version-pill" onClick={() => setShowVersionModal(true)} title="Click to view release notes">
                 <span className="version-dot"></span>
                 {APP_VERSION}
@@ -4728,16 +4731,21 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
         ) : (
           <div className="sidebar-header">
             <div className="sidebar-header-top">
-              <div className="logo-container" onClick={() => handleMenuClick('welcome')} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <img src="/gscscl-logo.png" alt="GSCSCL Logo" style={{ height: '36px', objectFit: 'contain' }} />
-                <span className="logo-text">GSCSCL</span>
+              <div className="logo-container" onClick={() => handleMenuClick('welcome')} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '11px' }}>
+                <span className="sidebar-logo-frame">
+                  <img src="/gscscl-logo.png" alt="GSCSCL Logo" style={{ height: '30px', objectFit: 'contain' }} />
+                </span>
+                <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
+                  <span className="logo-text">GSCSCL</span>
+                  <span style={{ fontSize: '0.66rem', color: '#94A3B8', fontWeight: '600', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Command UI</span>
+                </div>
               </div>
               <button className="close-btn" onClick={() => setSidebarOpen(false)} title="Close Sidebar">
-                <Menu size={20} />
+                <Menu size={18} />
               </button>
             </div>
             <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Analytics Portal</span>
+              <span style={{ fontSize: '0.7rem', color: '#94A3B8', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.07em' }}>Enterprise Analytics Engine</span>
               <div className="version-pill" onClick={() => setShowVersionModal(true)} title="Click to view release notes">
                 <span className="version-dot"></span>
                 {APP_VERSION}
@@ -4842,14 +4850,27 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
           ) : (
             /* GSCSCL Navigation Menu - 100% Pure GSCSCL, no Amul buttons */
             <>
+              <div className="nav-section" style={{ marginBottom: '6px' }}>
+                <div
+                  className={`nav-item ${activeReport === 'welcome' ? 'active' : ''}`}
+                  onClick={() => handleMenuClick('welcome')}
+                >
+                  <Home className="nav-icon" size={16} />
+                  <span>Command Hub</span>
+                </div>
+              </div>
+
               {/* Section 1 */}
           <div className="nav-section">
             <div 
               className="nav-section-header" 
               onClick={() => setMillerMenuOpen(!millerMenuOpen)}
             >
-              <span className="nav-section-title">Miller Reports</span>
-              {millerMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              <span className="nav-section-title-group">
+                <StudioCategoryIcon category="miller" size={20} />
+                <span className="nav-section-title">Miller Reports</span>
+              </span>
+              {millerMenuOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
             </div>
             
             {millerMenuOpen && (
@@ -4879,8 +4900,11 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               className="nav-section-header" 
               onClick={() => setFirstMileMenuOpen(!firstMileMenuOpen)}
             >
-              <span className="nav-section-title">First Mile Reports</span>
-              {firstMileMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              <span className="nav-section-title-group">
+                <StudioCategoryIcon category="firstMile" size={20} />
+                <span className="nav-section-title">First Mile Reports</span>
+              </span>
+              {firstMileMenuOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
             </div>
             
             {firstMileMenuOpen && (
@@ -4938,8 +4962,11 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               className="nav-section-header" 
               onClick={() => setLastMileMenuOpen(!lastMileMenuOpen)}
             >
-              <span className="nav-section-title">Last Mile Reports</span>
-              {lastMileMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              <span className="nav-section-title-group">
+                <StudioCategoryIcon category="lastMile" size={20} />
+                <span className="nav-section-title">Last Mile Reports</span>
+              </span>
+              {lastMileMenuOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
             </div>
             
             {lastMileMenuOpen && (
@@ -4982,8 +5009,11 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               className="nav-section-header" 
               onClick={() => setPenaltyMenuOpen(!penaltyMenuOpen)}
             >
-              <span className="nav-section-title">Penalty Reports</span>
-              {penaltyMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              <span className="nav-section-title-group">
+                <StudioCategoryIcon category="penalty" size={20} />
+                <span className="nav-section-title">Penalty Reports</span>
+              </span>
+              {penaltyMenuOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
             </div>
             
             {penaltyMenuOpen && (
@@ -5005,8 +5035,11 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               className="nav-section-header" 
               onClick={() => setAnalyticsMenuOpen(!analyticsMenuOpen)}
             >
-              <span className="nav-section-title">Analytics</span>
-              {analyticsMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              <span className="nav-section-title-group">
+                <StudioCategoryIcon category="analytics" size={20} />
+                <span className="nav-section-title">Analytics</span>
+              </span>
+              {analyticsMenuOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
             </div>
             
             {analyticsMenuOpen && (
@@ -5063,8 +5096,11 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               className="nav-section-header" 
               onClick={() => setTemplatesMenuOpen(!templatesMenuOpen)}
             >
-              <span className="nav-section-title">Master Data</span>
-              {templatesMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              <span className="nav-section-title-group">
+                <StudioCategoryIcon category="master" size={20} />
+                <span className="nav-section-title">Master Data</span>
+              </span>
+              {templatesMenuOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
             </div>
             
             {templatesMenuOpen && (
@@ -5112,46 +5148,55 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
       {/* Main Content Area */}
       <div className={`main-content ${sidebarOpen && !isMobile ? 'sidebar-open' : 'sidebar-closed'}`}>
         
-        {/* Modern Top Header for Multi-Device Responsiveness */}
-        {(!sidebarOpen || isMobile) && (
-          <div className="top-header">
-            <div className="top-header-left">
-              <button className="menu-btn" onClick={() => setSidebarOpen(true)} title="Open Navigation Menu">
-                <Menu size={20} />
-              </button>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span className="logo-text" onClick={() => handleMenuClick(isAmulPortal ? 'amul-welcome' : 'welcome')} style={{ fontSize: '1.05rem', cursor: 'pointer', lineHeight: '1.2' }}>
-                  {isAmulPortal ? 'Amul Reports' : 'GSCSCL Reports'}
-                </span>
-                <span className="breadcrumb-tag">{isAmulPortal ? 'Take Home Ration Portal' : (reportTitle || 'Dashboard Portal')}</span>
-              </div>
-            </div>
-            <div className="top-header-right">
-              <div className="version-pill" onClick={() => setShowVersionModal(true)} title="Click for Release Info">
-                <span className="version-dot"></span>
-                {APP_VERSION}
-              </div>
+        {/* Modern Studio Persistent Top Command Bar */}
+        <div className="top-header">
+          <div className="top-header-left">
+            <button
+              className="menu-btn"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              title={sidebarOpen ? 'Collapse Sidebar' : 'Open Navigation Menu'}
+            >
+              <Menu size={18} />
+            </button>
+            <button
+              className="btn-secondary"
+              onClick={() => handleMenuClick(isAmulPortal ? 'amul-welcome' : 'welcome')}
+              style={{ padding: '6px 11px', fontSize: '0.8rem', borderRadius: '8px' }}
+              title="Back to Command Hub"
+            >
+              <Home size={14} />
+              <span>Hub</span>
+            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span className="logo-text" onClick={() => handleMenuClick(isAmulPortal ? 'amul-welcome' : 'welcome')} style={{ fontSize: '1.02rem', cursor: 'pointer', lineHeight: '1.2' }}>
+                {isAmulPortal ? 'Amul THR Reports' : 'GSCSCL Analytics Studio'}
+              </span>
+              <span className="breadcrumb-tag">
+                {activeReport === 'welcome' ? 'Executive Command Hub' : (isAmulPortal ? 'Take Home Ration Portal' : (reportTitle || 'Report Workspace'))}
+              </span>
             </div>
           </div>
-        )}
+          <div className="top-header-right">
+            {rawData.length > 0 && activeReport !== 'welcome' && (
+              <span className="studio-status-chip">
+                <CheckCircle size={13} />
+                <span>{rawData.length.toLocaleString()} Active Rows</span>
+              </span>
+            )}
+            <div className="version-pill" onClick={() => setShowVersionModal(true)} title="Click for Release Info">
+              <span className="version-dot"></span>
+              {APP_VERSION}
+            </div>
+          </div>
+        </div>
         
         {/* Render content based on active report */}
         {activeReport === 'welcome' && (
-          <div className="welcome-container" style={{ padding: '60px 20px', maxWidth: '1000px', margin: '0 auto', textAlign: 'center' }}>
-             <div style={{ display: 'inline-flex', padding: '16px', borderRadius: '50%', background: 'var(--bg-panel)', boxShadow: 'var(--shadow-md)', marginBottom: '20px' }}>
-                <img src="/gscscl-logo.png" alt="GSCSCL Logo" style={{ height: '80px', objectFit: 'contain' }} />
-             </div>
-             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
-                <div className="version-pill" onClick={() => setShowVersionModal(true)} style={{ padding: '6px 14px', fontSize: '0.85rem' }} title="Click for Release Info">
-                  <span className="version-dot"></span>
-                  {APP_NAME} • {APP_VERSION}
-                </div>
-             </div>
-             <h1 style={{ fontSize: '2.5rem', color: 'var(--text-main)', marginBottom: '16px', fontWeight: '700' }}>Welcome to GSCSCL Report Dashboard</h1>
-             <p style={{ fontSize: '1.15rem', color: 'var(--text-muted)', marginBottom: '48px', maxWidth: '700px', margin: '0 auto 48px auto', lineHeight: '1.6' }}>
-                Please select a report module from the sidebar to begin analyzing your data. Customize dynamic reporting columns in the Master Data section.
-             </p>
-          </div>
+          <WelcomeStudioDashboard
+            reportData={reportData}
+            onSelectReport={handleMenuClick}
+            onOpenVersionModal={() => setShowVersionModal(true)}
+          />
         )}
 
           {activeReport === 'customize-report' && <CustomizeReport />}
@@ -5173,15 +5218,15 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                         color: 'var(--text-main)',
                         background: 'transparent',
                         border: '1px dashed transparent',
-                        borderBottom: '1px dashed rgba(255,255,255,0.3)',
+                        borderBottom: '1px dashed rgba(15, 23, 42, 0.22)',
                         width: '100%',
                         padding: '4px 8px',
                         outline: 'none',
                         fontFamily: 'Outfit, sans-serif',
                         transition: 'all 0.2s ease'
                       }}
-                      onFocus={(e) => { e.target.style.background = 'rgba(255,255,255,0.05)'; e.target.style.borderBottom = '1px dashed var(--accent-primary)'; }}
-                      onBlur={(e) => { e.target.style.background = 'transparent'; e.target.style.borderBottom = '1px dashed transparent'; }}
+                      onFocus={(e) => { e.target.style.background = 'rgba(255, 91, 0, 0.04)'; e.target.style.borderBottom = '1px dashed var(--accent-primary)'; }}
+                      onBlur={(e) => { e.target.style.background = 'transparent'; e.target.style.borderBottom = '1px dashed rgba(15, 23, 42, 0.22)'; }}
                       title="Click to edit report title"
                     />
                   </div>
@@ -6721,38 +6766,91 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
         {/* Version Info & Release Notes Modal */}
         {showVersionModal && (
           <div className="modal-overlay" onClick={(e) => { if (e.target.className === 'modal-overlay') setShowVersionModal(false); }}>
-            <div className="modal-content" style={{ maxWidth: '520px' }}>
-              <div className="modal-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span className="version-dot"></span>
-                  <h3 style={{ margin: 0 }}>{APP_NAME}</h3>
-                </div>
-                <button onClick={() => setShowVersionModal(false)} className="close-btn" title="Close"><X size={20} /></button>
-              </div>
-              <div style={{ padding: '20px', maxHeight: '65vh', overflowY: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid var(--border-color)' }}>
-                  <div>
-                    <span style={{ fontSize: '1.1rem', fontWeight: '700', color: 'var(--text-main)' }}>{APP_VERSION}</span>
-                    <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginLeft: '8px' }}>({RELEASE_DATE})</span>
+            <div className="modal-content" style={{ maxWidth: '580px' }}>
+              <div
+                style={{
+                  padding: '22px 24px',
+                  background: 'radial-gradient(circle at 90% 15%, rgba(255,91,0,0.28), transparent 55%), linear-gradient(135deg, #090E1A 0%, #0F172A 100%)',
+                  color: '#FFFFFF',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  borderBottom: '1px solid rgba(255,255,255,0.1)'
+                }}
+              >
+                <div>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+                    <span className="version-dot"></span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#FF9A62' }}>
+                      {APP_VERSION} · {RELEASE_DATE}
+                    </span>
                   </div>
+                  <h3 style={{ margin: 0, color: '#FFFFFF', fontSize: '1.22rem', fontWeight: '800' }}>{APP_NAME}</h3>
+                </div>
+                <button
+                  onClick={() => setShowVersionModal(false)}
+                  className="close-btn"
+                  style={{ background: 'rgba(255,255,255,0.1)', borderColor: 'rgba(255,255,255,0.18)', color: '#FFFFFF' }}
+                  title="Close"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div style={{ padding: '20px 24px', maxHeight: '62vh', overflowY: 'auto', background: '#F8FAFC' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                    What&apos;s New in {APP_VERSION}
+                  </span>
                   <span className="status-badge status-success">Active Release</span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {RELEASE_NOTES.map((item, idx) => (
-                    <div key={idx} style={{ background: 'var(--bg-base)', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                      <div style={{ fontWeight: '600', fontSize: '0.88rem', color: 'var(--text-main)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ color: 'var(--accent-primary)' }}>✦</span> {item.title}
-                      </div>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: '1.45' }}>
-                        {item.description}
+                    <div
+                      key={idx}
+                      style={{
+                        background: '#FFFFFF',
+                        padding: '13px 15px',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(15,23,42,0.08)',
+                        boxShadow: '0 2px 6px rgba(15,23,42,0.04)',
+                        display: 'flex',
+                        gap: '12px',
+                        alignItems: 'flex-start'
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '7px',
+                          background: 'linear-gradient(135deg, #FF5B00, #F59E0B)',
+                          color: '#FFFFFF',
+                          fontSize: '0.75rem',
+                          fontWeight: '800',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          marginTop: '1px'
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <div>
+                        <div style={{ fontWeight: '700', fontSize: '0.9rem', color: 'var(--text-main)', marginBottom: '3px' }}>
+                          {item.title}
+                        </div>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: '1.48' }}>
+                          {item.description}
+                        </div>
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
-              <div className="modal-footer" style={{ padding: '14px 20px' }}>
+              <div className="modal-footer" style={{ padding: '14px 24px', background: '#FFFFFF' }}>
                 <button className="btn-primary" onClick={() => setShowVersionModal(false)} style={{ width: '100%' }}>
-                  Close
+                  Continue to Dashboard
                 </button>
               </div>
             </div>
