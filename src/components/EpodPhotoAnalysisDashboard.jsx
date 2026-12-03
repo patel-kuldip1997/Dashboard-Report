@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Camera, 
   Search, 
@@ -93,11 +94,19 @@ function ResilientEpodImage({ src, alt, style, loading = 'lazy', compact = false
   const candidates = useMemo(() => buildImageCandidateUrls(src), [src]);
   const [attemptIdx, setAttemptIdx] = useState(0);
   const [isLoaded, setIsLoaded] = useState(false);
+  const imgRef = useRef(null);
 
   useEffect(() => {
     setAttemptIdx(0);
     setIsLoaded(false);
   }, [src]);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setIsLoaded(true);
+    }
+  }, [attemptIdx, src]);
 
   if (candidates.length === 0 || attemptIdx >= candidates.length) {
     if (compact) {
@@ -136,6 +145,7 @@ function ResilientEpodImage({ src, alt, style, loading = 'lazy', compact = false
         </div>
       )}
       <img
+        ref={imgRef}
         src={activeSrc}
         alt={alt}
         loading={loading}
@@ -325,6 +335,24 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
   useEffect(() => {
     setCurrentPage(1);
   }, [searchTerm, districtFilter, godownFilter, statusFilter, pageSize]);
+
+  // Close photo popups with Escape key and lock background page scrolling while popup is open
+  useEffect(() => {
+    if (!previewTrip && !previewImage) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (previewImage) setPreviewImage(null);
+        else if (previewTrip) setPreviewTrip(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [previewTrip, previewImage]);
 
   // Unique filter options
   const uniqueDistricts = useMemo(() => {
@@ -1670,17 +1698,21 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                 }}>
                   {/* Left Column: Start Trip Photo */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{
-                      position: 'relative',
-                      height: imgHeightPx,
-                      borderRadius: '8px',
-                      overflow: 'hidden',
-                      border: '1px solid var(--border-color)',
-                      backgroundColor: 'rgba(0,0,0,0.02)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}>
+                    <div
+                      onClick={() => item.hasStart && setPreviewImage({ url: item.startTripImage, title: 'Start Trip Image', vehicle: item.vehicle, dcNo: item.refNo })}
+                      style={{
+                        position: 'relative',
+                        height: imgHeightPx,
+                        borderRadius: '8px',
+                        overflow: 'hidden',
+                        border: '1px solid var(--border-color)',
+                        backgroundColor: 'rgba(0,0,0,0.02)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: item.hasStart ? 'pointer' : 'default'
+                      }}
+                    >
                       {item.hasStart ? (
                         <>
                           <ResilientEpodImage
@@ -1690,7 +1722,10 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                             style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#0f172a' }}
                           />
                           <button
-                            onClick={() => setPreviewImage({ url: item.startTripImage, title: 'Start Trip Image', vehicle: item.vehicle, dcNo: item.refNo })}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewImage({ url: item.startTripImage, title: 'Start Trip Image', vehicle: item.vehicle, dcNo: item.refNo });
+                            }}
                             style={{
                               position: 'absolute',
                               bottom: '8px',
@@ -1726,17 +1761,21 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
 
                   {/* Right Column: EPOD Delivered Photo */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{
-                      position: 'relative',
-                      height: imgHeightPx,
-                      borderRadius: '8px',
-                      overflow: 'hidden',
-                      border: '1px solid var(--border-color)',
-                      backgroundColor: 'rgba(0,0,0,0.02)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}>
+                    <div
+                      onClick={() => item.hasEpod && setPreviewImage({ url: item.epodImage, title: 'End Trip Image - EPOD', vehicle: item.vehicle, dcNo: item.refNo })}
+                      style={{
+                        position: 'relative',
+                        height: imgHeightPx,
+                        borderRadius: '8px',
+                        overflow: 'hidden',
+                        border: '1px solid var(--border-color)',
+                        backgroundColor: 'rgba(0,0,0,0.02)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: item.hasEpod ? 'pointer' : 'default'
+                      }}
+                    >
                       {item.hasEpod ? (
                         <>
                           <ResilientEpodImage
@@ -1746,7 +1785,10 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                             style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#0f172a' }}
                           />
                           <button
-                            onClick={() => setPreviewImage({ url: item.epodImage, title: 'End Trip Image - EPOD', vehicle: item.vehicle, dcNo: item.refNo })}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPreviewImage({ url: item.epodImage, title: 'End Trip Image - EPOD', vehicle: item.vehicle, dcNo: item.refNo });
+                            }}
                             style={{
                               position: 'absolute',
                               bottom: '8px',
@@ -1917,53 +1959,57 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
       {/* Bottom Pagination Bar */}
       {renderPaginationBar(true)}
 
-      {/* Full Trip Comparison Lightbox Modal (Side-by-Side Dual View) */}
-      {previewTrip && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.85)',
-          zIndex: 9999,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '24px',
-          backdropFilter: 'blur(6px)'
-        }}>
-          <div style={{
-            backgroundColor: 'var(--bg-panel)',
-            borderRadius: '16px',
-            maxWidth: '1200px',
-            width: '100%',
-            maxHeight: '92vh',
+      {/* Full Trip Comparison Lightbox Modal (Side-by-Side Dual View - Portaled to Body to Fit Viewport Without Scrolling) */}
+      {previewTrip && createPortal(
+        <div
+          onClick={() => setPreviewTrip(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            zIndex: 99990,
             display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.4)',
-            border: '1px solid var(--border-color)'
-          }}>
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            backdropFilter: 'blur(6px)'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: 'var(--bg-panel)',
+              borderRadius: '16px',
+              maxWidth: '1180px',
+              width: '100%',
+              height: 'min(90vh, 780px)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0,0,0,0.4)',
+              border: '1px solid var(--border-color)'
+            }}
+          >
             {/* Modal Header */}
             <div style={{
-              padding: '16px 24px',
+              padding: '12px 20px',
               borderBottom: '1px solid var(--border-color)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
+              flexShrink: 0,
               backgroundColor: 'var(--bg-panel-hover, #f8fafc)'
             }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800', color: 'var(--text-main)' }}>
+                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-main)' }}>
                     Trip Inspection: {previewTrip.vehicle || 'N/A'}
                   </h3>
                   <span style={{ fontSize: '0.8rem', padding: '2px 8px', borderRadius: '6px', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--accent-primary, #6366f1)', fontWeight: '700' }}>
                     DC: {previewTrip.refNo || 'N/A'}
                   </span>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   District: <strong>{previewTrip.district || 'N/A'}</strong> | Godown: <strong>{previewTrip.godown || 'N/A'}</strong> | Date: <strong>{previewTrip.tripDate || 'N/A'}</strong>
                 </div>
               </div>
@@ -1989,17 +2035,19 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
 
             {/* Modal Body: Side-by-Side Photo Comparison */}
             <div style={{
-              padding: '24px',
-              overflowY: 'auto',
+              flex: 1,
+              minHeight: 0,
+              padding: '16px 20px',
+              overflow: 'hidden',
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
-              gap: '24px',
+              gap: '18px',
               backgroundColor: 'var(--bg-panel)'
             }}>
               {/* Start Trip Inspector Box */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minHeight: 0, height: '100%' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+                  <span style={{ fontSize: '0.9rem', fontWeight: '800', color: 'var(--text-main)' }}>
                     1. Start Trip Photo (Vehicle Number Plate)
                   </span>
                   {previewTrip.hasStart && (
@@ -2016,7 +2064,8 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
 
                 <div style={{
                   position: 'relative',
-                  height: '420px',
+                  flex: 1,
+                  minHeight: 0,
                   borderRadius: '10px',
                   overflow: 'hidden',
                   border: '1px solid var(--border-color)',
@@ -2030,7 +2079,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                       src={previewTrip.startTripImage}
                       alt="Start Trip"
                       loading="eager"
-                      style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
                     />
                   ) : (
                     <div style={{ textAlign: 'center', color: '#ef4444' }}>
@@ -2043,9 +2092,9 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
               </div>
 
               {/* EPOD Delivered Inspector Box */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minHeight: 0, height: '100%' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+                  <span style={{ fontSize: '0.9rem', fontWeight: '800', color: 'var(--text-main)' }}>
                     2. End Trip Photo - EPOD (Stamped Acknowledgment)
                   </span>
                   {previewTrip.hasEpod && (
@@ -2062,7 +2111,8 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
 
                 <div style={{
                   position: 'relative',
-                  height: '420px',
+                  flex: 1,
+                  minHeight: 0,
                   borderRadius: '10px',
                   overflow: 'hidden',
                   border: '1px solid var(--border-color)',
@@ -2076,7 +2126,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                       src={previewTrip.epodImage}
                       alt="EPOD Delivered"
                       loading="eager"
-                      style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
                     />
                   ) : (
                     <div style={{ textAlign: 'center', color: '#ef4444' }}>
@@ -2091,10 +2141,11 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
 
             {/* Modal Footer */}
             <div style={{
-              padding: '12px 24px',
+              padding: '10px 20px',
               borderTop: '1px solid var(--border-color)',
               display: 'flex',
               justifyContent: 'flex-end',
+              flexShrink: 0,
               backgroundColor: 'var(--bg-panel-hover, #f8fafc)'
             }}>
               <button 
@@ -2106,76 +2157,97 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* Single Zoom Image Modal */}
-      {previewImage && (
+      {/* Single Zoom Image Popup Modal (Portaled to Body - Auto-Fits Screen Without Scrolling) */}
+      {previewImage && createPortal(
         <div 
           onClick={() => setPreviewImage(null)}
           style={{
             position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.9)',
-            zIndex: 10000,
+            inset: 0,
+            backgroundColor: 'rgba(2, 6, 23, 0.88)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 100000,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '24px'
+            padding: '16px'
           }}
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            style={{ position: 'relative', maxWidth: '90vw', maxHeight: '90vh', display: 'flex', flexDirection: 'column', alignItems: 'center' }}
+            style={{
+              width: 'min(92vw, 980px)',
+              height: 'min(88vh, 780px)',
+              backgroundColor: '#0f172a',
+              borderRadius: '14px',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.65)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}
           >
             <div style={{
               backgroundColor: '#1e293b',
               color: '#ffffff',
-              padding: '8px 16px',
-              borderRadius: '8px',
-              marginBottom: '10px',
+              padding: '10px 16px',
+              borderBottom: '1px solid rgba(148, 163, 184, 0.2)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              width: '100%'
+              flexShrink: 0,
+              gap: '12px'
             }}>
-              <span style={{ fontSize: '0.9rem', fontWeight: '700' }}>
+              <span style={{ fontSize: '0.9rem', fontWeight: '700', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {previewImage.title} • {previewImage.vehicle} (DC: {previewImage.dcNo})
               </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
                 <a 
                   href={previewImage.url} 
                   target="_blank" 
                   rel="noopener noreferrer" 
                   style={{ color: '#38bdf8', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
                 >
-                  <ExternalLink size={14} /> Open Full URL
+                  <ExternalLink size={14} /> Open Original
                 </a>
                 <button 
                   onClick={() => setPreviewImage(null)} 
-                  style={{ background: 'transparent', border: 'none', color: '#ffffff', cursor: 'pointer' }}
+                  style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', padding: '4px 6px', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                  title="Close (Esc)"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
             </div>
-            <div style={{ position: 'relative', minWidth: '300px', minHeight: '240px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{
+              position: 'relative',
+              flex: 1,
+              minHeight: 0,
+              width: '100%',
+              padding: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden'
+            }}>
               <ResilientEpodImage
                 src={previewImage.url}
                 alt="Zoomed Preview"
                 loading="eager"
-                style={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', borderRadius: '8px', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}
+                style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', borderRadius: '8px' }}
               />
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* PDF Orientation Choice Modal */}
-      {showOrientationModal && (
+      {showOrientationModal && createPortal(
         <div style={{
           position: 'fixed',
           top: 0,
@@ -2183,7 +2255,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
           right: 0,
           bottom: 0,
           backgroundColor: 'rgba(15, 23, 42, 0.75)',
-          zIndex: 10000,
+          zIndex: 100000,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -2313,7 +2385,8 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </div>
