@@ -1,9 +1,10 @@
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { formatMinsDuration } from './lmAlertsProcessor';
+import { formatMinsDuration } from './lmAlertsProcessor.js';
 
 const sanitizeFilename = (str) => String(str || 'LM_Alerts_Report').replace(/[^a-z0-9_-]/gi, '_').replace(/_+/g, '_');
+const pdfText = (val) => String(val ?? '-').replace(/→/g, '->').replace(/—/g, '-');
 
 export const exportLmAlertsExcel = (analysis, filteredRows = [], reportTitle = 'LM Alerts Configuration & Event ID Analysis', filterNote = '') => {
   if (!analysis || analysis.isEmpty) return;
@@ -494,7 +495,7 @@ export const exportLmAlertsPDF = (analysis, reportTitle = 'LM Alerts Configurati
   // Insights Box
   const insightLines = [];
   insights.forEach((ins, idx) => {
-    insightLines.push(...doc.splitTextToSize(`${idx + 1}. ${ins.title}: ${ins.text}`, usableWidth - 8));
+    insightLines.push(...doc.splitTextToSize(pdfText(`${idx + 1}. ${ins.title}: ${ins.text}`), usableWidth - 8));
   });
   const boxH = insightLines.length * 3.6 + 7;
   doc.setFillColor(255, 247, 237);
@@ -582,11 +583,11 @@ export const exportLmAlertsPDF = (analysis, reportTitle = 'LM Alerts Configurati
     body: districtSummary.map((d, i) => {
       const topR = districtTopRoutes.find(x => x.district === d.district);
       return [
-        i + 1, d.district, d.totalTriggers.toLocaleString(), d.uniqueEvents.toLocaleString(),
+        i + 1, pdfText(d.district), d.totalTriggers.toLocaleString(), d.uniqueEvents.toLocaleString(),
         d.vehiclesCount, d.blackoutTriggers.toLocaleString(), d.idleTriggers.toLocaleString(),
         d.disconnectionEvents, d.rapidIntervals,
-        topR ? `${topR.topRouteName} (${topR.topRouteTriggers})` : '-',
-        topR ? topR.topRouteReason : '-'
+        topR ? pdfText(`${topR.topRouteName} (${topR.topRouteTriggers})`) : '-',
+        topR ? pdfText(topR.topRouteReason) : '-'
       ];
     }),
     theme: 'grid',
@@ -608,15 +609,15 @@ export const exportLmAlertsPDF = (analysis, reportTitle = 'LM Alerts Configurati
       head: [['Sr. No.', 'District Name', 'Route (Godown -> FPS)', 'Alerts', 'Events', 'Blackout', 'Idle', 'Longest Dur.', 'Why Alerts Occurred (Root Cause)', 'Top Location / Landmark']],
       body: routeSummary.slice(0, 30).map((r, i) => [
         i + 1,
-        r.district,
-        r.routeName,
+        pdfText(r.district),
+        pdfText(r.routeName),
         r.totalTriggers.toLocaleString(),
         r.uniqueEvents,
         r.blackoutTriggers,
         r.idleTriggers,
         formatMinsDuration(r.maxDurationMins),
-        r.primaryIssueReason,
-        r.topLandmark
+        pdfText(r.primaryIssueReason),
+        pdfText(r.topLandmark)
       ]),
       theme: 'grid',
       styles: { fontSize: 6.7, cellPadding: 1.5, textColor: [15, 23, 42] },
@@ -675,11 +676,11 @@ export const exportLmAlertsRoutePDF = (analysis, reportTitle = 'District & Route
     doc.text(finalCompanyTitle, pageWidth / 2, 16, { align: 'center' });
   }
 
-  const titleToUse = `${reportTitle || 'LM Alerts'} — District & Route-Wise Issue Report`;
+  const titleToUse = pdfText(`${reportTitle || 'LM Alerts'} - District & Route-Wise Issue Report`);
   const titleY = finalCompanyTitle.trim() !== '' ? 19 : 11;
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
-  const titleWidth = doc.getTextWidth(titleToUse);
+  const titleWidth = Math.min(pageWidth - marginX * 2 - 4, doc.getTextWidth(titleToUse));
   doc.setFillColor(240, 240, 240);
   doc.rect((pageWidth - (titleWidth + 10)) / 2, titleY, titleWidth + 10, 8, 'F');
   doc.setTextColor(0, 0, 0);
@@ -710,15 +711,15 @@ export const exportLmAlertsRoutePDF = (analysis, reportTitle = 'District & Route
     head: [['Sr. No.', 'District Name', 'Dist. Alerts', '#1 Hotspot Route (Godown -> FPS)', 'Route Alerts', 'Share %', 'Why Alerts Occurred (Root Cause)', 'Max Dur.', 'Vehicle', 'Alert Location / Landmark']],
     body: districtTopRoutes.map((d, i) => [
       i + 1,
-      d.district,
+      pdfText(d.district),
       d.districtTotalTriggers.toLocaleString(),
-      d.topRouteName,
+      pdfText(d.topRouteName),
       d.topRouteTriggers.toLocaleString(),
       `${d.topRouteSharePct}%`,
-      d.topRouteReason,
+      pdfText(d.topRouteReason),
       formatMinsDuration(d.topRouteMaxDur),
-      d.topRouteVehicle,
-      d.topRouteLandmark
+      pdfText(d.topRouteVehicle),
+      pdfText(d.topRouteLandmark)
     ]),
     theme: 'grid',
     styles: { fontSize: 6.8, cellPadding: 1.6, textColor: [15, 23, 42] },
@@ -737,18 +738,18 @@ export const exportLmAlertsRoutePDF = (analysis, reportTitle = 'District & Route
     head: [['Sr. No.', 'District Name', 'Origin Godown', 'Destination (FPS)', 'Severity', 'Alerts', 'Events', 'Blackout', 'Idle', 'Rapid', 'Longest Dur.', 'Why Alerts Occurred', 'Top Location / Landmark']],
     body: routeSummary.slice(0, 60).map((r, i) => [
       i + 1,
-      r.district,
-      r.origin,
-      r.destination,
-      r.issueSeverity,
+      pdfText(r.district),
+      pdfText(r.origin),
+      pdfText(r.destination),
+      pdfText(r.issueSeverity),
       r.totalTriggers.toLocaleString(),
       r.uniqueEvents,
       r.blackoutTriggers,
       r.idleTriggers,
       r.rapidIntervals,
       formatMinsDuration(r.maxDurationMins),
-      r.primaryIssueReason,
-      r.topLandmark
+      pdfText(r.primaryIssueReason),
+      pdfText(r.topLandmark)
     ]),
     theme: 'grid',
     styles: { fontSize: 6.5, cellPadding: 1.5, textColor: [15, 23, 42] },
@@ -788,7 +789,8 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
 
   const { filterNote = '' } = options;
   const {
-    summary,
+    summary = {},
+    districtSummary = [],
     districtTopRoutes = [],
     transporterSummary = [],
     clientActionWatchlist = [],
@@ -810,15 +812,15 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
     doc.setTextColor(0, 0, 0);
     doc.setFontSize(20);
     doc.setFont('helvetica', 'bold');
-    doc.text(finalCompanyTitle, pageWidth / 2, 16, { align: 'center' });
+    doc.text(pdfText(finalCompanyTitle), pageWidth / 2, 16, { align: 'center' });
   }
 
   // 2. Centered Title Pill Box
-  const titleToUse = `${reportTitle || 'LM Alerts'} — Client Executive Report`;
+  const titleToUse = pdfText(`${reportTitle || 'LM Alerts'} - Client Executive Report`);
   const titleY = finalCompanyTitle.trim() !== '' ? 19 : 11;
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
-  const titleWidth = doc.getTextWidth(titleToUse);
+  const titleWidth = Math.min(usableWidth - 4, doc.getTextWidth(titleToUse));
   doc.setFillColor(240, 240, 240);
   doc.rect((pageWidth - (titleWidth + 10)) / 2, titleY, titleWidth + 10, 8, 'F');
   doc.setTextColor(0, 0, 0);
@@ -830,7 +832,7 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
   doc.setFontSize(8);
   doc.setTextColor(71, 85, 105);
   doc.text(
-    `Reporting Period: ${summary.displayStartDate} to ${summary.displayEndDate}   |   Real Fleet Incidents: ${summary.uniqueEvents.toLocaleString()}   |   Vehicles Monitored: ${summary.uniqueVehicles}   |   Districts: ${summary.activeDistricts}${filterNote ? `   |   Filters: ${filterNote}` : ''}`,
+    pdfText(`Reporting Period: ${summary.displayStartDate || '-'} to ${summary.displayEndDate || '-'}   |   Real Fleet Incidents: ${Number(summary.uniqueEvents || 0).toLocaleString()}   |   Vehicles Monitored: ${Number(summary.uniqueVehicles || 0).toLocaleString()}   |   Districts: ${Number(summary.activeDistricts || 0).toLocaleString()}${filterNote ? `   |   Filters: ${filterNote}` : ''}`),
     pageWidth / 2,
     metaY,
     { align: 'center' }
@@ -844,12 +846,14 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
   const kpiGap = 4;
   const cardW = (usableWidth - kpiGap * 4) / 5;
   const criticalTransporters = transporterSummary.filter(t => t.riskLevel === 'Critical').length;
+  const topDistName = summary.topDistrict || districtSummary[0]?.district || '-';
+  const topDistCount = summary.topDistrictCount ?? districtSummary[0]?.totalTriggers ?? 0;
   const kpis = [
-    { label: 'Real Vehicle Incidents', val: summary.uniqueEvents.toLocaleString(), sub: `From ${summary.totalTriggers.toLocaleString()} raw alerts` },
-    { label: 'Vehicles With Alerts', val: summary.uniqueVehicles.toLocaleString(), sub: `${summary.activeDistricts} Districts covered` },
+    { label: 'Real Vehicle Incidents', val: Number(summary.uniqueEvents || 0).toLocaleString(), sub: `From ${Number(summary.totalTriggers || 0).toLocaleString()} raw alerts` },
+    { label: 'Vehicles With Alerts', val: Number(summary.uniqueVehicles || 0).toLocaleString(), sub: `${Number(summary.activeDistricts || 0)} Districts covered` },
     { label: 'High-Priority Actions', val: clientActionWatchlist.filter(w => w.priority === 'Critical').length.toLocaleString(), sub: 'Immediate intervention needed' },
     { label: 'Critical Transporters', val: String(criticalTransporters), sub: `Out of ${transporterSummary.length} active` },
-    { label: 'Top Problem District', val: summary.topDistrict, sub: `${summary.topDistrictCount.toLocaleString()} alert triggers` }
+    { label: 'Top Problem District', val: pdfText(topDistName), sub: `${Number(topDistCount).toLocaleString()} alert triggers` }
   ];
 
   kpis.forEach((k, idx) => {
@@ -860,14 +864,14 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.2);
     doc.setTextColor(71, 85, 105);
-    doc.text(k.label, x + 2.5, kpiY + 4.8);
+    doc.text(pdfText(k.label), x + 2.5, kpiY + 4.8);
     doc.setFontSize(11);
     doc.setTextColor(15, 23, 42);
-    doc.text(String(k.val).slice(0, 20), x + 2.5, kpiY + 10.6);
+    doc.text(pdfText(k.val).slice(0, 20), x + 2.5, kpiY + 10.6);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(100, 116, 139);
-    doc.text(k.sub.slice(0, 32), x + 2.5, kpiY + 14.8);
+    doc.text(pdfText(k.sub).slice(0, 32), x + 2.5, kpiY + 14.8);
   });
 
   // 5. Plain-English Executive Summary Box
@@ -878,7 +882,7 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
   doc.text('1. Executive Summary & Key Client Takeaways', marginX, yPos);
   yPos += 3.5;
 
-  const insightRows = (clientInsights || []).map(ins => [ins.title, ins.text]);
+  const insightRows = (clientInsights || []).map(ins => [pdfText(ins.title), pdfText(ins.text)]);
   autoTable(doc, {
     startY: yPos,
     margin: { left: marginX, right: marginX, bottom: 16 },
@@ -903,17 +907,17 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
     head: [['Sr.', 'Transporter Name', 'District Name(s)', 'Risk', 'Veh.', 'Routes', 'Real Incidents', 'GPS Blackout', 'Idle Hold', 'Disconn.', 'Max Dur.', 'Recommended Client Action']],
     body: transporterSummary.slice(0, 30).map((t, i) => [
       i + 1,
-      t.transporter,
-      t.districts,
-      t.riskLevel,
-      t.vehiclesCount,
-      t.routesCount,
-      t.uniqueEvents,
-      t.blackoutTriggers,
-      t.idleTriggers,
-      t.disconnectionEvents,
+      pdfText(t.transporter),
+      pdfText(t.districts),
+      pdfText(t.riskLevel),
+      t.vehiclesCount ?? 0,
+      t.routesCount ?? 0,
+      t.uniqueEvents ?? 0,
+      t.blackoutTriggers ?? 0,
+      t.idleTriggers ?? 0,
+      t.disconnectionEvents ?? 0,
       formatMinsDuration(t.maxDurationMins),
-      t.recommendedAction
+      pdfText(t.recommendedAction)
     ]),
     theme: 'grid',
     styles: { fontSize: 6.5, cellPadding: 1.4, textColor: [15, 23, 42] },
@@ -938,14 +942,14 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
     head: [['Sr.', 'District Name', 'Total Alerts', '#1 Affected Route (Godown -> FPS)', 'Route Alerts', 'Share %', 'Primary Issue Reason', 'Max Dur.', 'Primary Vehicle']],
     body: districtTopRoutes.map((d, i) => [
       i + 1,
-      d.district,
-      d.districtTotalTriggers.toLocaleString(),
-      d.topRouteName,
-      d.topRouteTriggers.toLocaleString(),
-      `${d.topRouteSharePct}%`,
-      d.topRouteReason,
+      pdfText(d.district),
+      Number(d.districtTotalTriggers || 0).toLocaleString(),
+      pdfText(d.topRouteName),
+      Number(d.topRouteTriggers || 0).toLocaleString(),
+      `${d.topRouteSharePct ?? 0}%`,
+      pdfText(d.topRouteReason),
       formatMinsDuration(d.topRouteMaxDur),
-      d.topRouteVehicle
+      pdfText(d.topRouteVehicle)
     ]),
     theme: 'grid',
     styles: { fontSize: 6.8, cellPadding: 1.6, textColor: [15, 23, 42] },
@@ -957,7 +961,7 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(15, 23, 42);
-  doc.text('4. Immediate Action Watchlist — Top 25 Priority Incidents for Transporter Follow-up', marginX, 16);
+  doc.text('4. Immediate Action Watchlist - Top 25 Priority Incidents for Transporter Follow-up', marginX, 16);
 
   autoTable(doc, {
     startY: 20,
@@ -965,16 +969,16 @@ export const exportLmAlertsClientPDF = (analysis, reportTitle = 'LM Fleet Compli
     head: [['Sr.', 'Priority', 'District', 'Transporter', 'Vehicle No.', 'Route (Godown -> FPS)', 'Issue Type', 'Repeats', 'Max Dur.', 'Landmark / Location', 'Recommended Action']],
     body: clientActionWatchlist.slice(0, 25).map((w) => [
       w.srNo,
-      w.priority,
-      w.district,
-      w.transporter,
-      w.vehicleNo,
-      w.routeName,
-      w.issueType,
-      w.triggerCount,
-      w.durationLabel,
-      w.landmark,
-      w.recommendedAction
+      pdfText(w.priority),
+      pdfText(w.district),
+      pdfText(w.transporter),
+      pdfText(w.vehicleNo),
+      pdfText(w.routeName),
+      pdfText(w.issueType),
+      w.triggerCount ?? 0,
+      pdfText(w.durationLabel),
+      pdfText(w.landmark),
+      pdfText(w.recommendedAction)
     ]),
     theme: 'grid',
     styles: { fontSize: 6.4, cellPadding: 1.4, textColor: [15, 23, 42] },

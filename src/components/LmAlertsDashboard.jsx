@@ -70,6 +70,7 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
   const [selectedEventModal, setSelectedEventModal] = useState(null);
   const [copiedBrief, setCopiedBrief] = useState(false);
   const [copiedClientUpdate, setCopiedClientUpdate] = useState(false);
+  const [exportStatusMsg, setExportStatusMsg] = useState(null);
 
   const [transporterSearch, setTransporterSearch] = useState('');
   const [transporterRiskFilter, setTransporterRiskFilter] = useState('ALL');
@@ -272,6 +273,7 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
   };
 
   const handleCopyClientUpdate = async () => {
+    if (!analysis || analysis.isEmpty) return;
     const { summary, clientInsights = [], transporterSummary = [], districtTopRoutes = [], clientActionWatchlist = [] } = analysis;
     const criticalCount = clientActionWatchlist.filter(w => w.priority === 'Critical').length;
     const lines = [
@@ -298,6 +300,22 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
       setTimeout(() => setCopiedClientUpdate(false), 2500);
     } catch {
       // Ignore clipboard failure
+    }
+  };
+
+  const runSafeExport = (label, fn) => {
+    if (!analysis || analysis.isEmpty) {
+      setExportStatusMsg({ type: 'error', text: `Cannot generate ${label}: current filter has 0 records.` });
+      return;
+    }
+    try {
+      setExportStatusMsg(null);
+      fn();
+      setExportStatusMsg({ type: 'success', text: `${label} downloaded successfully!` });
+      setTimeout(() => setExportStatusMsg(null), 3500);
+    } catch (err) {
+      console.error(`${label} generation failed:`, err);
+      setExportStatusMsg({ type: 'error', text: `${label} failed: ${err?.message || 'Unexpected export error'}` });
     }
   };
 
@@ -332,7 +350,8 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
             <button
               type="button"
               className="btn-secondary"
-              onClick={() => exportLmAlertsPDF(analysis, reportTitle, { orientation: 'landscape', filterNote })}
+              disabled={analysis.isEmpty}
+              onClick={() => runSafeExport('LM Alerts PDF', () => exportLmAlertsPDF(analysis, reportTitle, { orientation: 'landscape', filterNote }))}
               style={{ padding: '7px 12px', fontSize: '0.82rem' }}
             >
               <FileDown size={14} />
@@ -341,7 +360,8 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
             <button
               type="button"
               className="btn-secondary"
-              onClick={() => exportLmAlertsRoutePDF(analysis, reportTitle, { filterNote })}
+              disabled={analysis.isEmpty}
+              onClick={() => runSafeExport('Route Hotspots PDF', () => exportLmAlertsRoutePDF(analysis, reportTitle, { filterNote }))}
               style={{ padding: '7px 12px', fontSize: '0.82rem' }}
               title="Download District & Route-Wise Hotspot PDF for Government Officers"
             >
@@ -351,7 +371,8 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
             <button
               type="button"
               className="btn-secondary"
-              onClick={() => exportLmAlertsClientPDF(analysis, reportTitle, { filterNote })}
+              disabled={analysis.isEmpty}
+              onClick={() => runSafeExport('Client Report PDF', () => exportLmAlertsClientPDF(analysis, reportTitle, { filterNote }))}
               style={{
                 padding: '7px 12px',
                 fontSize: '0.82rem',
@@ -368,7 +389,8 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
             <button
               type="button"
               className="btn-primary"
-              onClick={() => exportLmAlertsExcel(analysis, filteredRows, reportTitle, filterNote)}
+              disabled={analysis.isEmpty}
+              onClick={() => runSafeExport('Full Excel (10 Sheets)', () => exportLmAlertsExcel(analysis, filteredRows, reportTitle, filterNote))}
               style={{ padding: '7px 14px', fontSize: '0.82rem' }}
             >
               <Download size={14} />
@@ -376,6 +398,20 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
             </button>
           </div>
         </div>
+
+        {exportStatusMsg && (
+          <div style={{
+            padding: '8px 12px',
+            borderRadius: '8px',
+            fontSize: '0.82rem',
+            fontWeight: '600',
+            background: exportStatusMsg.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.12)',
+            color: exportStatusMsg.type === 'error' ? '#B91C1C' : '#047857',
+            border: `1px solid ${exportStatusMsg.type === 'error' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(16, 185, 129, 0.35)'}`
+          }}>
+            {exportStatusMsg.text}
+          </div>
+        )}
 
         {/* Filters */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
@@ -1035,7 +1071,8 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
                 <button
                   type="button"
                   className="btn-primary"
-                  onClick={() => exportLmAlertsClientPDF(analysis, reportTitle, { filterNote })}
+                  disabled={analysis.isEmpty}
+                  onClick={() => runSafeExport('Client Executive PDF', () => exportLmAlertsClientPDF(analysis, reportTitle, { filterNote }))}
                   style={{ padding: '7px 14px', fontSize: '0.82rem', background: '#059669', borderColor: '#059669' }}
                 >
                   <FileDown size={14} />
