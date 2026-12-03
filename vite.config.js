@@ -3,40 +3,56 @@ import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 import path from 'node:path'
 
-// Local plugin to proxy cross-origin images for PDF generation
+async function handleImageProxyRequest(req, res) {
+  try {
+    const parsedUrl = new URL(req.url, 'http://localhost');
+    const targetUrl = parsedUrl.searchParams.get('url');
+    if (!targetUrl || (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://'))) {
+      res.statusCode = 400;
+      res.end('Missing or invalid url parameter');
+      return;
+    }
+
+    const response = await fetch(targetUrl, {
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+      }
+    });
+    if (!response.ok) {
+      res.statusCode = response.status;
+      res.end(`Upstream error: ${response.statusText}`);
+      return;
+    }
+
+    const contentType = response.headers.get('content-type') || 'image/jpeg';
+    if (!contentType.toLowerCase().startsWith('image/') && !contentType.toLowerCase().includes('octet-stream')) {
+      res.statusCode = 415;
+      res.end(`Upstream did not return an image (${contentType})`);
+      return;
+    }
+
+    const buffer = await response.arrayBuffer();
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.end(Buffer.from(buffer));
+  } catch (err) {
+    res.statusCode = 500;
+    res.end(err.message || 'Error fetching image');
+  }
+}
+
+// Local plugin to proxy cross-origin images for photo viewing and PDF generation
 function imageProxyPlugin() {
   return {
     name: 'image-proxy-plugin',
     configureServer(server) {
-      server.middlewares.use('/api/image-proxy', async (req, res) => {
-        try {
-          const parsedUrl = new URL(req.url, 'http://localhost');
-          const targetUrl = parsedUrl.searchParams.get('url');
-          if (!targetUrl) {
-            res.statusCode = 400;
-            res.end('Missing url parameter');
-            return;
-          }
-          
-          const response = await fetch(targetUrl);
-          if (!response.ok) {
-            res.statusCode = response.status;
-            res.end(`Upstream error: ${response.statusText}`);
-            return;
-          }
-
-          const contentType = response.headers.get('content-type') || 'image/jpeg';
-          const buffer = await response.arrayBuffer();
-
-          res.setHeader('Access-Control-Allow-Origin', '*');
-          res.setHeader('Content-Type', contentType);
-          res.setHeader('Cache-Control', 'public, max-age=86400');
-          res.end(Buffer.from(buffer));
-        } catch (err) {
-          res.statusCode = 500;
-          res.end(err.message || 'Error fetching image');
-        }
-      });
+      server.middlewares.use('/api/image-proxy', handleImageProxyRequest);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use('/api/image-proxy', handleImageProxyRequest);
     }
   };
 }

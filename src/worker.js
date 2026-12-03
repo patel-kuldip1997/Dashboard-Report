@@ -44,10 +44,14 @@ const cleanImageUrl = (raw) => {
   if (!str || lower === 'n/a' || lower === 'na' || lower === 'null' || lower === 'undefined' || lower === '-' || lower === '#n/a' || lower === 'none') {
     return '';
   }
-  if (!str.startsWith('http://') && !str.startsWith('https://') && !str.startsWith('data:image') && !str.startsWith('blob:')) {
-    return '';
+  if (str.startsWith('data:image') || str.startsWith('blob:')) {
+    return str;
   }
-  return str;
+  const urlMatch = str.match(/https?:\/\/[^\s"'<>|,\r\n]+/i);
+  if (urlMatch) {
+    return urlMatch[0].trim();
+  }
+  return '';
 };
 
 self.onmessage = async (e) => {

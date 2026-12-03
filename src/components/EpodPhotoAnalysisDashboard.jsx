@@ -49,11 +49,111 @@ const cleanImageUrl = (raw) => {
   if (!str || lower === 'n/a' || lower === 'na' || lower === 'null' || lower === 'undefined' || lower === '-' || lower === '#n/a' || lower === 'none') {
     return '';
   }
-  if (!str.startsWith('http://') && !str.startsWith('https://') && !str.startsWith('data:image') && !str.startsWith('blob:')) {
-    return '';
+  if (str.startsWith('data:image') || str.startsWith('blob:')) {
+    return str;
   }
-  return str;
+  // Handle cells containing multiple URLs separated by commas, pipes, newlines, or whitespace
+  const urlMatch = str.match(/https?:\/\/[^\s"'<>|,\r\n]+/i);
+  if (urlMatch) {
+    return urlMatch[0].trim();
+  }
+  return '';
 };
+
+const isImageResponseBlob = (res, blob) => {
+  if (!blob || blob.size <= 100) return false;
+  const resType = (res?.headers?.get('content-type') || '').toLowerCase();
+  const blobType = (blob.type || '').toLowerCase();
+  if (resType.includes('text/html') || blobType.includes('text/html') || resType.includes('application/json') || blobType.includes('application/json')) {
+    return false;
+  }
+  if (!blobType || blobType.startsWith('image/') || blobType === 'application/octet-stream') {
+    return true;
+  }
+  return false;
+};
+
+const buildImageCandidateUrls = (rawUrl) => {
+  const cleanUrl = cleanImageUrl(rawUrl);
+  if (!cleanUrl) return [];
+  if (cleanUrl.startsWith('data:image') || cleanUrl.startsWith('blob:')) {
+    return [cleanUrl];
+  }
+  const list = [cleanUrl];
+  if (cleanUrl.startsWith('http://')) {
+    list.push(cleanUrl.replace(/^http:\/\//i, 'https://'));
+  }
+  list.push(`/api/image-proxy?url=${encodeURIComponent(cleanUrl)}`);
+  const noProtocolUrl = cleanUrl.replace(/^https?:\/\//i, '');
+  list.push(`https://images.weserv.nl/?url=${encodeURIComponent(noProtocolUrl)}&output=jpg&q=85`);
+  return Array.from(new Set(list));
+};
+
+function ResilientEpodImage({ src, alt, style, loading = 'lazy', compact = false, showFallbackLink = true }) {
+  const candidates = useMemo(() => buildImageCandidateUrls(src), [src]);
+  const [attemptIdx, setAttemptIdx] = useState(0);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    setAttemptIdx(0);
+    setIsLoaded(false);
+  }, [src]);
+
+  if (candidates.length === 0 || attemptIdx >= candidates.length) {
+    if (compact) {
+      return (
+        <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(239,68,68,0.08)', color: '#ef4444', fontSize: '0.68rem', fontWeight: '700' }}>
+          N/A
+        </div>
+      );
+    }
+    return (
+      <div style={{ textAlign: 'center', padding: '14px', color: '#ef4444', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+        <AlertTriangle size={28} style={{ opacity: 0.85 }} />
+        <div style={{ fontSize: '0.8rem', fontWeight: '700' }}>Unable to preview image</div>
+        {showFallbackLink && src && (
+          <a
+            href={cleanImageUrl(src) || src}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            style={{ fontSize: '0.75rem', color: '#38bdf8', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'underline' }}
+          >
+            <ExternalLink size={12} /> Open Original Link
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  const activeSrc = candidates[attemptIdx];
+
+  return (
+    <>
+      {!isLoaded && !compact && (
+        <div style={{ position: 'absolute', fontSize: '0.74rem', color: '#94a3b8', pointerEvents: 'none' }}>
+          Loading photo...
+        </div>
+      )}
+      <img
+        src={activeSrc}
+        alt={alt}
+        loading={loading}
+        referrerPolicy="no-referrer"
+        style={{
+          ...style,
+          opacity: isLoaded ? 1 : 0.05,
+          transition: 'opacity 0.2s ease'
+        }}
+        onLoad={() => setIsLoaded(true)}
+        onError={() => {
+          setIsLoaded(false);
+          setAttemptIdx(prev => prev + 1);
+        }}
+      />
+    </>
+  );
+}
 
 // Helper to convert blob to Base64 for PDF generation
 const blobToBase64 = (blob) => {
@@ -70,13 +170,13 @@ const getBase64ImageFromUrl = async (imageUrl) => {
   const cleanUrl = cleanImageUrl(imageUrl);
   if (!cleanUrl || cleanUrl.length < 10) return null;
 
-  // Strategy 1: Local Vite image proxy
+  // Strategy 1: Local Vite / Vercel image proxy
   try {
     const proxyUrl = `/api/image-proxy?url=${encodeURIComponent(cleanUrl)}`;
     const res = await fetch(proxyUrl);
     if (res.ok) {
       const blob = await res.blob();
-      if (blob && blob.size > 100) {
+      if (isImageResponseBlob(res, blob)) {
         const base64 = await blobToBase64(blob);
         if (base64) return base64;
       }
@@ -87,10 +187,10 @@ const getBase64ImageFromUrl = async (imageUrl) => {
 
   // Strategy 2: Direct Fetch with CORS
   try {
-    const res = await fetch(cleanUrl, { mode: 'cors' });
+    const res = await fetch(cleanUrl, { mode: 'cors', referrerPolicy: 'no-referrer' });
     if (res.ok) {
       const blob = await res.blob();
-      if (blob && blob.size > 100) {
+      if (isImageResponseBlob(res, blob)) {
         const base64 = await blobToBase64(blob);
         if (base64) return base64;
       }
@@ -104,6 +204,7 @@ const getBase64ImageFromUrl = async (imageUrl) => {
     const canvasResult = await new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'Anonymous';
+      img.referrerPolicy = 'no-referrer';
       img.onload = () => {
         try {
           const canvas = document.createElement('canvas');
@@ -131,7 +232,7 @@ const getBase64ImageFromUrl = async (imageUrl) => {
     const res = await fetch(weservUrl);
     if (res.ok) {
       const blob = await res.blob();
-      if (blob && blob.size > 100) {
+      if (isImageResponseBlob(res, blob)) {
         const base64 = await blobToBase64(blob);
         if (base64) return base64;
       }
@@ -146,7 +247,7 @@ const getBase64ImageFromUrl = async (imageUrl) => {
     const res = await fetch(corsProxyUrl);
     if (res.ok) {
       const blob = await res.blob();
-      if (blob && blob.size > 100) {
+      if (isImageResponseBlob(res, blob)) {
         const base64 = await blobToBase64(blob);
         if (base64) return base64;
       }
@@ -1582,16 +1683,11 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                     }}>
                       {item.hasStart ? (
                         <>
-                          <img 
-                            src={item.startTripImage} 
+                          <ResilientEpodImage
+                            src={item.startTripImage}
                             alt="Start Trip"
                             loading="lazy"
                             style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#0f172a' }}
-                            onError={(e) => {
-                              e.target.onerror = null;
-                              e.target.style.display = 'none';
-                              e.target.parentNode.innerHTML = '<div style="color:#ef4444;font-size:0.8rem;text-align:center;padding:10px;">Failed to load image</div>';
-                            }}
                           />
                           <button
                             onClick={() => setPreviewImage({ url: item.startTripImage, title: 'Start Trip Image', vehicle: item.vehicle, dcNo: item.refNo })}
@@ -1643,16 +1739,11 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                     }}>
                       {item.hasEpod ? (
                         <>
-                          <img 
-                            src={item.epodImage} 
+                          <ResilientEpodImage
+                            src={item.epodImage}
                             alt="EPOD"
                             loading="lazy"
                             style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#0f172a' }}
-                            onError={(e) => {
-                              e.target.onerror = null;
-                              e.target.style.display = 'none';
-                              e.target.parentNode.innerHTML = '<div style="color:#ef4444;font-size:0.8rem;text-align:center;padding:10px;">Failed to load image</div>';
-                            }}
                           />
                           <button
                             onClick={() => setPreviewImage({ url: item.epodImage, title: 'End Trip Image - EPOD', vehicle: item.vehicle, dcNo: item.refNo })}
@@ -1765,11 +1856,11 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                       <td style={{ padding: '8px 16px', textAlign: 'center' }}>
                         {item.hasStart ? (
                           <div 
-                            style={{ width: '48px', height: '48px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border-color)', margin: '0 auto', cursor: 'pointer' }}
+                            style={{ width: '48px', height: '48px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border-color)', margin: '0 auto', cursor: 'pointer', position: 'relative' }}
                             onClick={() => setPreviewImage({ url: item.startTripImage, title: 'Start Trip Image', vehicle: item.vehicle, dcNo: item.refNo })}
                             title="Click to zoom photo"
                           >
-                            <img src={item.startTripImage} alt="Start" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <ResilientEpodImage src={item.startTripImage} alt="Start" compact showFallbackLink={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           </div>
                         ) : (
                           <span style={{ fontSize: '0.78rem', color: '#ef4444', fontWeight: '600' }}>Missing</span>
@@ -1780,11 +1871,11 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                       <td style={{ padding: '8px 16px', textAlign: 'center' }}>
                         {item.hasEpod ? (
                           <div 
-                            style={{ width: '48px', height: '48px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border-color)', margin: '0 auto', cursor: 'pointer' }}
+                            style={{ width: '48px', height: '48px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border-color)', margin: '0 auto', cursor: 'pointer', position: 'relative' }}
                             onClick={() => setPreviewImage({ url: item.epodImage, title: 'End Trip Image - EPOD', vehicle: item.vehicle, dcNo: item.refNo })}
                             title="Click to zoom photo"
                           >
-                            <img src={item.epodImage} alt="EPOD" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <ResilientEpodImage src={item.epodImage} alt="EPOD" compact showFallbackLink={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                           </div>
                         ) : (
                           <span style={{ fontSize: '0.78rem', color: '#ef4444', fontWeight: '600' }}>Missing</span>
@@ -1924,6 +2015,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                 </div>
 
                 <div style={{
+                  position: 'relative',
                   height: '420px',
                   borderRadius: '10px',
                   overflow: 'hidden',
@@ -1934,9 +2026,10 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                   justifyContent: 'center'
                 }}>
                   {previewTrip.hasStart ? (
-                    <img 
-                      src={previewTrip.startTripImage} 
-                      alt="Start Trip" 
+                    <ResilientEpodImage
+                      src={previewTrip.startTripImage}
+                      alt="Start Trip"
+                      loading="eager"
                       style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
                     />
                   ) : (
@@ -1968,6 +2061,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                 </div>
 
                 <div style={{
+                  position: 'relative',
                   height: '420px',
                   borderRadius: '10px',
                   overflow: 'hidden',
@@ -1978,9 +2072,10 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                   justifyContent: 'center'
                 }}>
                   {previewTrip.hasEpod ? (
-                    <img 
-                      src={previewTrip.epodImage} 
-                      alt="EPOD Delivered" 
+                    <ResilientEpodImage
+                      src={previewTrip.epodImage}
+                      alt="EPOD Delivered"
+                      loading="eager"
                       style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
                     />
                   ) : (
@@ -2067,11 +2162,14 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                 </button>
               </div>
             </div>
-            <img 
-              src={previewImage.url} 
-              alt="Zoomed Preview"
-              style={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', borderRadius: '8px', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }} 
-            />
+            <div style={{ position: 'relative', minWidth: '300px', minHeight: '240px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <ResilientEpodImage
+                src={previewImage.url}
+                alt="Zoomed Preview"
+                loading="eager"
+                style={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', borderRadius: '8px', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}
+              />
+            </div>
           </div>
         </div>
       )}
