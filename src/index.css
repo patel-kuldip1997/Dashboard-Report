@@ -1583,6 +1583,140 @@ tr.data-row:hover td {
   }
 }
 
+/* ==========================================================================
+   LM Alerts & Client Deliverable Responsive Helpers
+   ========================================================================== */
+
+.lm-toolbar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.lm-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lm-tab-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px;
+}
+
+.lm-scorecard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.lm-scorecard-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lm-desktop-table-wrap {
+  display: block;
+  overflow-x: auto;
+  max-height: 520px;
+  border-radius: 10px;
+}
+
+.lm-mobile-cards {
+  display: none;
+}
+
+.lm-district-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lm-district-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(37, 99, 235, 0.1);
+  color: #1D4ED8;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .lm-desktop-table-wrap {
+    display: none;
+  }
+  .lm-mobile-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px;
+  }
+  .lm-scorecard-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lm-scorecard-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .lm-scorecard-filters .lm-scorecard-search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .lm-toolbar-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lm-toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+  .lm-toolbar-actions button {
+    width: 100%;
+    justify-content: center;
+  }
+  .lm-tab-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .lm-tab-strip button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 520px) {
+  .lm-mobile-cards {
+    grid-template-columns: 1fr;
+  }
+  .lm-scorecard-filters {
+    grid-template-columns: 1fr;
+  }
+  .lm-toolbar-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Custom SVG Preloader Animation */
 .c-wrap {
   display: flex;

@@ -319,7 +319,14 @@ self.onmessage = async (e) => {
                 isValid = false;
                 expectedColumns = requiredAttributes.join(', ');
             }
-        */ } else if (activeReport === 'login-activity') {
+        */ } else if (activeReport === 'lm-alerts') {
+            const cleanH = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+            const hasAlertCol = headers.some(h => ['lmalerteventid', 'lmalerttype', 'lmsubscriptionid', 'alerteventid', 'alerttype'].includes(cleanH(h)));
+            if (!hasAlertCol) {
+                isValid = false;
+                expectedColumns = 'Reference Number, LM Alert Event Id, LM Alert Type, LM Subscription ID, Created At';
+            }
+        } else if (activeReport === 'login-activity') {
             const cleanH = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
             const hasBranchOrUser = headers.some(h => ['branch', 'district', 'branchname', 'fieldexecutive', 'user', 'username', 'operator'].includes(cleanH(h)));
             const hasDateOrActivity = headers.some(h => ['date', 'logindate', 'activitydate', 'activitytype', 'activity', 'action'].includes(cleanH(h)));
@@ -443,6 +450,13 @@ self.onmessage = async (e) => {
          if (!headers.includes('start_trip') && !headers.includes('start trip')) {
            isValid = false;
            expectedColumns = 'Reference Number, Penalty Hours, Start_Trip, end_trip';
+         }
+       } else if (activeReport === 'lm-alerts') {
+         const cleanH = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+         const hasAlertCol = headers.some(h => ['lmalerteventid', 'lmalerttype', 'lmsubscriptionid', 'alerteventid', 'alerttype'].includes(cleanH(h)));
+         if (!hasAlertCol) {
+           isValid = false;
+           expectedColumns = 'Reference Number, LM Alert Event Id, LM Alert Type, LM Subscription ID, Created At';
          }
        } else if (activeReport === 'login-activity') {
          const cleanH = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
@@ -1396,6 +1410,224 @@ self.onmessage = async (e) => {
       });
       return;
     }
+
+    if (activeReport === 'lm-alerts') {
+      const totalRows = jsonData.length;
+      const sampleRow = jsonData[0] || {};
+      const allKeys = Object.keys(sampleRow).filter(k => k && !k.startsWith('__EMPTY'));
+
+      const findKey = (priorityList, fallbackCheck) => {
+        const clean = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+        for (const p of priorityList) {
+          const match = allKeys.find(k => clean(k) === clean(p));
+          if (match) return match;
+        }
+        if (fallbackCheck) {
+          const match = allKeys.find(k => fallbackCheck(clean(k)));
+          if (match) return match;
+        }
+        return null;
+      };
+
+      const cleanFormulaCell = (val) => {
+        if (val === undefined || val === null) return '';
+        let s = String(val).trim();
+        if (s.startsWith('="') && s.endsWith('"')) s = s.slice(2, -1);
+        else if (s.startsWith('=') && s.length > 1) s = s.slice(1).replace(/^"|"$/g, '');
+        if (!s || s === 'NaN' || s === 'null' || s === 'undefined' || s === '=') return '';
+        return s.trim();
+      };
+
+      const parseNum = (val) => {
+        if (typeof val === 'number') return isNaN(val) ? null : val;
+        const s = cleanFormulaCell(val);
+        if (!s) return null;
+        const n = parseFloat(s);
+        return isNaN(n) ? null : n;
+      };
+
+      const normalizeDateTime = (val) => {
+        if (val === undefined || val === null || val === '') return { isoDate: '', time: '', displayDateTime: '', timestampMs: 0, hour: -1 };
+        if (typeof val === 'number') {
+          const parsed = XLSX.SSF.parse_date_code(val);
+          if (parsed && parsed.y) {
+            const isoDate = `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+            const time = `${String(parsed.H || 0).padStart(2, '0')}:${String(parsed.M || 0).padStart(2, '0')}:${String(parsed.S || 0).padStart(2, '0')}`;
+            const displayDateTime = `${String(parsed.d).padStart(2, '0')}-${String(parsed.m).padStart(2, '0')}-${parsed.y} ${time}`;
+            return {
+              isoDate,
+              time,
+              displayDateTime,
+              timestampMs: new Date(`${isoDate}T${time}`).getTime(),
+              hour: parsed.H || 0
+            };
+          }
+        }
+        const s = cleanFormulaCell(val);
+        if (!s) return { isoDate: '', time: '', displayDateTime: '', timestampMs: 0, hour: -1 };
+        const m = s.match(/^(\d{4})[-/](\d{2})[-/](\d{2})[T ](\d{2}):(\d{2}):(\d{2})/);
+        if (m) {
+          const isoDate = `${m[1]}-${m[2]}-${m[3]}`;
+          const time = `${m[4]}:${m[5]}:${m[6]}`;
+          return {
+            isoDate,
+            time,
+            displayDateTime: `${m[3]}-${m[2]}-${m[1]} ${time}`,
+            timestampMs: new Date(`${isoDate}T${time}`).getTime(),
+            hour: parseInt(m[4], 10)
+          };
+        }
+        const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+        if (dmy) {
+          const isoDate = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+          const time = `${String(dmy[4] || '00').padStart(2, '0')}:${dmy[5] || '00'}:${dmy[6] || '00'}`;
+          return {
+            isoDate,
+            time,
+            displayDateTime: `${dmy[1].padStart(2, '0')}-${dmy[2].padStart(2, '0')}-${dmy[3]} ${time}`,
+            timestampMs: new Date(`${isoDate}T${time}`).getTime(),
+            hour: parseInt(dmy[4] || '0', 10)
+          };
+        }
+        const t = new Date(s).getTime();
+        return { isoDate: s.slice(0, 10), time: '', displayDateTime: s, timestampMs: isNaN(t) ? 0 : t, hour: -1 };
+      };
+
+      const refKey = findKey(['Reference Number', 'reference_number', 'Ref No']);
+      const eventIdKey = findKey(['LM Alert Event Id', 'Alert Event Id', 'Event Id', 'lm_alert_event_id']);
+      const alertTypeKey = findKey(['LM Alert Type', 'Alert Type', 'lm_alert_type']);
+      const subIdKey = findKey(['LM Subscription ID', 'Subscription ID', 'lm_subscription_id']);
+      const createdAtKey = findKey(['Created At', 'created_at', 'Date']);
+      const recordedAtKey = findKey(['LM Recorded At', 'recorded_at']);
+      const blackoutDurKey = findKey(['lm blackout duration', 'blackout duration']);
+      const haltDurKey = findKey(['LM Halt Duration', 'halt duration']);
+      const lmDurKey = findKey(['LM Duration', 'duration']);
+      const etaElapsedKey = findKey(['LM Eta Elapsed']);
+      const distDsKey = findKey(['lm_district_ds']);
+      const distKey = findKey(['district', 'District']);
+      const godownKey = findKey(['lm godown name ds', 'LM Origin', 'lm_consigner_name', 'Godown']);
+      const originKey = findKey(['LM Origin', 'lm godown name ds', 'lm_consigner_name', 'Origin']);
+      const destKey = findKey(['lm_consignee_name', 'LM Destination', 'Destination', 'FPS Name']);
+      const vehicleKey = findKey(['LM Vehicle Number', 'Vehicle Number', 'Vehicle No']);
+      const imeiKey = findKey(['LM IMEI', 'IMEI']);
+      const transporterKey = findKey(['lm_transporter_name_ds', 'Transporter Name', 'Transporter']);
+      const driverNameKey = findKey(['lm_driver_name_ds', 'Driver Name']);
+      const driverPhoneKey = findKey(['lm_driver_phone_number_ds', 'Driver Phone']);
+      const tripLinkKey = findKey(['lm trip link', 'Trip Link']);
+      const lrKey = findKey(['LR Number', 'LR No']);
+      const landmarkKey = findKey(['LM landmark', 'LM Current Landmark', 'Landmark']);
+      const stateKey = findKey(['LM Current State', 'State']);
+      const poiNameKey = findKey(['LM POI Nick Name - Alert', 'LM POI Nick Name - DS']);
+      const poiTypeKey = findKey(['LM POI Type', 'lm poi alert type']);
+
+      let lastReportTime = Date.now();
+
+      for (let i = 0; i < totalRows; i++) {
+        const row = jsonData[i];
+        if (!row) continue;
+
+        const refNo = refKey ? cleanFormulaCell(row[refKey]) : '';
+        const eventId = eventIdKey ? cleanFormulaCell(row[eventIdKey]) : '';
+        const alertType = alertTypeKey ? cleanFormulaCell(row[alertTypeKey]) : '';
+
+        // Skip empty child notification sub-rows (e.g., lm_name: "107-2", "107-3", "107-4")
+        if (!refNo && !eventId && !alertType) continue;
+
+        const subscriptionId = subIdKey ? cleanFormulaCell(row[subIdKey]) : '-';
+        const { isoDate, time, displayDateTime, timestampMs, hour } = normalizeDateTime(createdAtKey ? row[createdAtKey] : '');
+        const recordedAt = recordedAtKey ? cleanFormulaCell(row[recordedAtKey]) : '';
+
+        const blackoutDurationMins = blackoutDurKey ? parseNum(row[blackoutDurKey]) : null;
+        const haltDurationMins = haltDurKey ? parseNum(row[haltDurKey]) : null;
+        const lmDurationHours = lmDurKey ? parseNum(row[lmDurKey]) : null;
+        const lmDurationMins = lmDurationHours !== null ? Math.round(lmDurationHours * 60 * 10) / 10 : null;
+        const etaElapsedMins = etaElapsedKey ? parseNum(row[etaElapsedKey]) : null;
+
+        let effectiveDurationMins = null;
+        if (blackoutDurationMins !== null) effectiveDurationMins = blackoutDurationMins;
+        else if (haltDurationMins !== null) effectiveDurationMins = haltDurationMins;
+        else if (lmDurationMins !== null) effectiveDurationMins = lmDurationMins;
+        else if (etaElapsedMins !== null) effectiveDurationMins = etaElapsedMins;
+
+        const districtRaw = (distDsKey ? cleanFormulaCell(row[distDsKey]) : '') || (distKey ? cleanFormulaCell(row[distKey]) : '');
+        const district = districtRaw ? districtRaw.toUpperCase() : 'UNKNOWN';
+        const godown = godownKey ? cleanFormulaCell(row[godownKey]) : '-';
+        const origin = (originKey ? cleanFormulaCell(row[originKey]) : '') || godown || 'Unknown Origin';
+        const destination = (destKey ? cleanFormulaCell(row[destKey]) : '') || 'Unknown Destination';
+        const vehicleNo = vehicleKey ? cleanFormulaCell(row[vehicleKey]) : '-';
+        const imei = imeiKey ? cleanFormulaCell(row[imeiKey]) : '-';
+        const transporter = transporterKey ? cleanFormulaCell(row[transporterKey]) : '-';
+        const driverName = driverNameKey ? cleanFormulaCell(row[driverNameKey]) : '-';
+        const driverPhone = driverPhoneKey ? cleanFormulaCell(row[driverPhoneKey]) : '-';
+        const tripLink = tripLinkKey ? cleanFormulaCell(row[tripLinkKey]) : '';
+        const lrNumber = lrKey ? cleanFormulaCell(row[lrKey]) : '-';
+        const landmark = landmarkKey ? cleanFormulaCell(row[landmarkKey]) : '';
+        const vehicleState = stateKey ? cleanFormulaCell(row[stateKey]) : '';
+        const poiName = poiNameKey ? cleanFormulaCell(row[poiNameKey]) : '';
+        const poiType = poiTypeKey ? cleanFormulaCell(row[poiTypeKey]) : '';
+
+        if (district && district !== 'UNKNOWN') uniqueDistricts.add(district);
+        if (isoDate) uniqueTpDates.add(isoDate);
+
+        processed.push({
+          id: `${refNo || eventId || 'ALM'}_${i + 1}`,
+          refNo: refNo || '-',
+          eventId: eventId || refNo || `ROW_${i + 1}`,
+          alertType: alertType || 'UnknownAlert',
+          subscriptionId: subscriptionId || '-',
+          createdAt: createdAtKey ? cleanFormulaCell(row[createdAtKey]) : '',
+          date: isoDate,
+          time,
+          displayDateTime,
+          timestampMs,
+          hour,
+          recordedAt,
+          blackoutDurationMins,
+          haltDurationMins,
+          lmDurationMins,
+          etaElapsedMins,
+          effectiveDurationMins,
+          district,
+          godown: godown || '-',
+          origin: origin || '-',
+          destination: destination || '-',
+          routeName: `${origin || '-'} -> ${destination || '-'}`,
+          vehicleNo: vehicleNo || '-',
+          imei: imei || '-',
+          transporter: transporter || '-',
+          driverName: driverName || '-',
+          driverPhone: driverPhone || '-',
+          tripLink,
+          lrNumber: lrNumber || '-',
+          landmark,
+          vehicleState,
+          poiName,
+          poiType
+        });
+
+        if (i % 15000 === 0 || Date.now() - lastReportTime > 500) {
+          lastReportTime = Date.now();
+          const percent = 60 + Math.round((i / totalRows) * 38);
+          self.postMessage({
+            type: 'progress',
+            percent,
+            message: `Analyzing LM Alerts (${i.toLocaleString()} of ${totalRows.toLocaleString()} rows)...`
+          });
+        }
+      }
+
+      self.postMessage({ type: 'progress', percent: 99, message: 'Finalizing LM Alerts Data...' });
+      self.postMessage({
+        type: 'success',
+        data: processed,
+        filters: {
+          uniqueDistricts: Array.from(uniqueDistricts).sort(),
+          uniqueTpDates: Array.from(uniqueTpDates).sort()
+        }
+      });
+      return;
+    }
+
 
 
     let lmDist = '';

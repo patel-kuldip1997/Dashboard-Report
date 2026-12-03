@@ -158,5 +158,14 @@ export const DEFAULT_REPORT_ATTRIBUTES = {
     'IP Address': ['IP Address', 'IP', 'ip_address', 'IPAddress'],
     'Activity Type': ['Activity Type', 'Activity', 'Action', 'Event Type', 'activity_type'],
     'User Agent': ['User Agent', 'Device', 'Browser', 'user_agent', 'UserAgent']
+  },
+  'lm-alerts': {
+    'Reference Number': ['Reference Number', 'reference_number', 'Ref No'],
+    'LM Alert Event Id': ['LM Alert Event Id', 'Alert Event Id', 'Event Id', 'lm_alert_event_id'],
+    'LM Alert Type': ['LM Alert Type', 'Alert Type', 'lm_alert_type'],
+    'LM Subscription ID': ['LM Subscription ID', 'Subscription ID', 'lm_subscription_id'],
+    'Created At': ['Created At', 'created_at', 'Date'],
+    'District': ['lm_district_ds', 'district', 'District'],
+    'LM Vehicle Number': ['LM Vehicle Number', 'Vehicle Number', 'Vehicle No']
   }
 };

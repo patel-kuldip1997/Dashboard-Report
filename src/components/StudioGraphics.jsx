@@ -353,6 +353,15 @@ const REPORT_MODULES = [
     icon: ShieldCheck
   },
   {
+    id: 'lm-alerts',
+    title: 'LM Alerts Report',
+    desc: 'LM Alert Event Id trigger cycles, per-alert configuration thresholds, rapid-glitch anomalies & vehicle hotspots.',
+    category: 'analytics',
+    categoryLabel: 'Analytics',
+    badge: 'NEW',
+    icon: AlertCircle
+  },
+  {
     id: 'multi-trip-analysis',
     title: 'Multi-Trip Analysis',
     desc: 'Detect overlapping or rapid multi-trip vehicle turnarounds across districts in seconds.',
