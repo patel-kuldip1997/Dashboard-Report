@@ -148,5 +148,15 @@ export const DEFAULT_REPORT_ATTRIBUTES = {
     'Reference Number': ['Reference Number', 'DC Number', 'Reference No', 'Ref No', 'DC No', 'DC No.', 'Delivery Challan Number', 'Delivery Challan No', 'ref_no', 'dc_no', 'DC', 'Invoice No', 'Invoice Number'],
     'Start Trip Image': ['Start Trip Image', 'Start Trip Photo', 'Start Photo', 'Start Image', 'start_trip_image', 'start_trip_photo', 'Start Trip Photos', 'start trip photo', 'start trip image', 'Start Trip', 'Start Trip Link', 'start_trip_link', 'start_photo', 'start_image'],
     'EPOD Image': ['EPOD Image', 'Delivered Photo', 'Delivered Image', 'Delivered Photos', 'delivered_photo', 'end_trip_image', 'End Trip Image', 'EPOD Photo', 'delivered image', 'Delivered Image', 'epod_image', 'End Trip Image - EPOD', 'EPOD Photos', 'Delivered Photos', 'EPOD Link', 'epod_link', 'End Trip Photo', 'Delivered Link', 'delivered_image', 'epod_photo']
+  },
+  'login-activity': {
+    'Branch': ['Branch', 'District', 'Branch Name', 'Office', 'branch', 'district'],
+    'Branch Code': ['Branch Code', 'Code', 'branch_code', 'BranchCode'],
+    'Field Executive': ['Field Executive', 'User', 'Username', 'User Name', 'Operator', 'field_executive', 'Executive'],
+    'Date': ['Date', 'Login Date', 'Activity Date', 'date'],
+    'Time': ['Time', 'Login Time', 'Activity Time', 'time'],
+    'IP Address': ['IP Address', 'IP', 'ip_address', 'IPAddress'],
+    'Activity Type': ['Activity Type', 'Activity', 'Action', 'Event Type', 'activity_type'],
+    'User Agent': ['User Agent', 'Device', 'Browser', 'user_agent', 'UserAgent']
   }
 };

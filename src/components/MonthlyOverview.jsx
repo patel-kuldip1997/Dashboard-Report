@@ -972,15 +972,35 @@ export default function MonthlyOverview({ reportData = {}, onNavigateReport }) {
     if (!hasAnyData) return;
     const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const companyTitleStr = localStorage.getItem('companyTitle');
+    const finalCompanyTitle = companyTitleStr === null ? 'FarEye Technologies Pvt. Ltd.' : companyTitleStr;
+    const defaultWatermark = companyTitleStr === null ? 'FarEye' : (companyTitleStr ? companyTitleStr.split(' ')[0] : '');
+
+    if (finalCompanyTitle.trim() !== '') {
+      doc.setTextColor(0, 0, 0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.text(finalCompanyTitle, pageWidth / 2, 16, { align: 'center' });
+    }
+
+    const titleStr = 'GSCSCL Executive Monthly Overview';
+    const titleY = finalCompanyTitle.trim() !== '' ? 19 : 11;
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(18);
-    doc.text('GSCSCL Executive Monthly Overview', pageWidth / 2, 16, { align: 'center' });
+    doc.setFontSize(13);
+    const titleW = doc.getTextWidth(titleStr);
+    doc.setFillColor(240, 240, 240);
+    doc.rect((pageWidth - (titleW + 10)) / 2, titleY, titleW + 10, 8, 'F');
+    doc.setTextColor(0, 0, 0);
+    doc.text(titleStr, pageWidth / 2, titleY + 5.7, { align: 'center' });
+
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
     doc.text(
       `Scope: ${activeView.toUpperCase()} | Month: ${selectedMonth === 'all' ? 'All Months' : formatMonthLabel(selectedMonth)} | District: ${selectedDistrict === 'all' ? 'All Districts' : selectedDistrict} | TP Date: ${selectedTpDates === null ? 'All' : `${selectedTpDates.length} selected`} | EPOD Status: ${selectedEpodStatuses === null ? 'All' : selectedEpodStatuses.join(', ')}`,
       pageWidth / 2,
-      23,
+      titleY + 12,
       { align: 'center' }
     );
 
@@ -1011,12 +1031,34 @@ export default function MonthlyOverview({ reportData = {}, onNavigateReport }) {
     autoTable(doc, {
       head,
       body,
-      startY: 29,
+      startY: finalCompanyTitle.trim() !== '' ? 35 : 27,
       theme: 'grid',
       styles: { fontSize: 8, cellPadding: 2.2, textColor: [15, 23, 42] },
       headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
-      margin: { left: 10, right: 10, top: 10, bottom: 14 }
+      margin: { left: 10, right: 10, top: 10, bottom: 16 }
     });
+
+    const totalPages = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      if (defaultWatermark.trim() !== '') {
+        doc.setGState(new doc.GState({ opacity: 0.15 }));
+        doc.setFontSize(80);
+        doc.setTextColor(150, 150, 150);
+        doc.setFont('helvetica', 'bold');
+        const tw = doc.getTextWidth(defaultWatermark);
+        doc.text(defaultWatermark, (pageWidth - tw) / 2, pageHeight / 2);
+        doc.setGState(new doc.GState({ opacity: 1.0 }));
+      }
+      doc.setLineWidth(0.5);
+      doc.setDrawColor(200, 200, 200);
+      doc.line(10, pageHeight - 13, pageWidth - 10, pageHeight - 13);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(100, 100, 100);
+      doc.text(`Page ${p} of ${totalPages}`, pageWidth - 10, pageHeight - 7.5, { align: 'right' });
+    }
+
     doc.save(`GSCSCL_Monthly_Overview_${activeView}.pdf`);
   };
 

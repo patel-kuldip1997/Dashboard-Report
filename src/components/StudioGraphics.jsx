@@ -344,6 +344,15 @@ const REPORT_MODULES = [
     icon: Camera
   },
   {
+    id: 'login-activity',
+    title: 'Login Activity Report',
+    desc: 'District-wise portal attendance, compliance matrix, odd-hour & shared IP audit for Gov. of Gujarat.',
+    category: 'analytics',
+    categoryLabel: 'Analytics',
+    badge: 'NEW',
+    icon: ShieldCheck
+  },
+  {
     id: 'multi-trip-analysis',
     title: 'Multi-Trip Analysis',
     desc: 'Detect overlapping or rapid multi-trip vehicle turnarounds across districts in seconds.',
@@ -407,7 +416,7 @@ export default function WelcomeStudioDashboard({ reportData = {}, onSelectReport
   }, [selectedCategory, searchQuery]);
 
   const categories = [
-    { id: 'all', label: 'All Modules (20)' },
+    { id: 'all', label: `All Modules (${REPORT_MODULES.length})` },
     { id: 'firstMile', label: 'First Mile' },
     { id: 'lastMile', label: 'Last Mile' },
     { id: 'miller', label: 'Miller' },
@@ -475,7 +484,7 @@ export default function WelcomeStudioDashboard({ reportData = {}, onSelectReport
             <div className="studio-hero-metrics">
               <div className="studio-hero-metric">
                 <span className="studio-metric-label">Modules Ready</span>
-                <strong className="studio-metric-value">20</strong>
+                <strong className="studio-metric-value">{REPORT_MODULES.length}</strong>
               </div>
               <div className="studio-metric-divider" />
               <div className="studio-hero-metric">

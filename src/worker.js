@@ -315,7 +315,15 @@ self.onmessage = async (e) => {
                 isValid = false;
                 expectedColumns = requiredAttributes.join(', ');
             }
-        */ } else if (activeReport === 'epod-photo-analysis') {
+        */ } else if (activeReport === 'login-activity') {
+            const cleanH = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+            const hasBranchOrUser = headers.some(h => ['branch', 'district', 'branchname', 'fieldexecutive', 'user', 'username', 'operator'].includes(cleanH(h)));
+            const hasDateOrActivity = headers.some(h => ['date', 'logindate', 'activitydate', 'activitytype', 'activity', 'action'].includes(cleanH(h)));
+            if (!hasBranchOrUser || !hasDateOrActivity) {
+                isValid = false;
+                expectedColumns = 'Branch, Branch Code, Field Executive, Date, Time, IP Address, Activity Type, User Agent';
+            }
+        } else if (activeReport === 'epod-photo-analysis') {
             // Very lenient validation for EPOD photo analysis
             isValid = true;
         } else {
@@ -431,6 +439,14 @@ self.onmessage = async (e) => {
          if (!headers.includes('start_trip') && !headers.includes('start trip')) {
            isValid = false;
            expectedColumns = 'Reference Number, Penalty Hours, Start_Trip, end_trip';
+         }
+       } else if (activeReport === 'login-activity') {
+         const cleanH = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+         const hasBranchOrUser = headers.some(h => ['branch', 'district', 'branchname', 'fieldexecutive', 'user', 'username', 'operator'].includes(cleanH(h)));
+         const hasDateOrActivity = headers.some(h => ['date', 'logindate', 'activitydate', 'activitytype', 'activity', 'action'].includes(cleanH(h)));
+         if (!hasBranchOrUser || !hasDateOrActivity) {
+           isValid = false;
+           expectedColumns = 'Branch, Branch Code, Field Executive, Date, Time, IP Address, Activity Type, User Agent';
          }
        } else if (activeReport === 'epod-photo-analysis') {
          isValid = true;
@@ -1182,6 +1198,201 @@ self.onmessage = async (e) => {
       });
       return;
     }
+
+    if (activeReport === 'login-activity') {
+      const totalRows = jsonData.length;
+      const sampleRow = jsonData[0] || {};
+      const allKeys = Object.keys(sampleRow).filter(k => k && !k.startsWith('__EMPTY'));
+
+      const findKey = (priorityList, fallbackCheck) => {
+        const clean = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+        for (const p of priorityList) {
+          const match = allKeys.find(k => clean(k) === clean(p));
+          if (match) return match;
+        }
+        if (fallbackCheck) {
+          const match = allKeys.find(k => fallbackCheck(clean(k)));
+          if (match) return match;
+        }
+        return null;
+      };
+
+      const branchKey = findKey(['Branch', 'District', 'Branch Name', 'Office'], k => k.includes('branch') && !k.includes('code'));
+      const codeKey = findKey(['Branch Code', 'Code', 'BranchCode'], k => k.includes('code'));
+      const userKey = findKey(['Field Executive', 'User', 'Username', 'User Name', 'Operator', 'Executive'], k => k.includes('executive') || (k.includes('user') && !k.includes('agent')));
+      const dateKey = findKey(['Date', 'Login Date', 'Activity Date'], k => k.includes('date'));
+      const timeKey = findKey(['Time', 'Login Time', 'Activity Time'], k => k.includes('time'));
+      const ipKey = findKey(['IP Address', 'IP', 'IPAddress'], k => k === 'ip' || k.includes('ipaddress'));
+      const activityKey = findKey(['Activity Type', 'Activity', 'Action', 'Event Type'], k => k.includes('activity') || k.includes('action'));
+      const uaKey = findKey(['User Agent', 'UserAgent', 'Device', 'Browser'], k => k.includes('agent') || k.includes('browser') || k.includes('device'));
+
+      const normalizeDate = (val) => {
+        if (val === undefined || val === null || val === '') return '';
+        if (typeof val === 'number') {
+          const parsed = XLSX.SSF.parse_date_code(val);
+          if (parsed && parsed.y) {
+            return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+          }
+        }
+        const s = String(val).trim().split(' ')[0];
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        if (/^\d{4}\/\d{2}\/\d{2}$/.test(s)) return s.replace(/\//g, '-');
+        const dmy = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+        if (dmy) {
+          return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+        }
+        return s;
+      };
+
+      const normalizeTime = (val) => {
+        if (val === undefined || val === null || val === '') return '';
+        if (typeof val === 'number') {
+          const frac = val >= 1 ? val - Math.floor(val) : val;
+          const totalSecs = Math.round(frac * 86400);
+          const hh = Math.floor(totalSecs / 3600) % 24;
+          const mm = Math.floor((totalSecs % 3600) / 60);
+          const ss = totalSecs % 60;
+          return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+        }
+        const raw = String(val).trim();
+        const ampm = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+        if (ampm) {
+          let hh = parseInt(ampm[1], 10);
+          const mm = ampm[2];
+          const ss = ampm[3] || '00';
+          const mer = ampm[4].toUpperCase();
+          if (mer === 'PM' && hh < 12) hh += 12;
+          if (mer === 'AM' && hh === 12) hh = 0;
+          return `${String(hh).padStart(2, '0')}:${mm}:${ss}`;
+        }
+        const hms = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+        if (hms) {
+          return `${hms[1].padStart(2, '0')}:${hms[2]}:${hms[3] || '00'}`;
+        }
+        return raw;
+      };
+
+      const parseUserAgent = (uaStr) => {
+        const ua = String(uaStr || '').trim();
+        let os = 'Other';
+        let deviceType = 'Desktop';
+        if (/Windows NT/i.test(ua)) os = 'Windows';
+        else if (/iPhone|iPad|iPod/i.test(ua)) { os = 'iOS'; deviceType = 'Mobile'; }
+        else if (/Android/i.test(ua)) { os = 'Android'; deviceType = 'Mobile'; }
+        else if (/Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+        else if (/Linux|X11/i.test(ua)) os = 'Linux';
+
+        let browser = 'Other';
+        if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
+        else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+        else if (/Chrome\//i.test(ua)) browser = 'Google Chrome';
+        else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+        else if (/Safari\//i.test(ua)) browser = 'Safari';
+
+        let chromeMajor = null;
+        const chromeMatch = ua.match(/Chrome\/(\d+)/i);
+        if (chromeMatch) chromeMajor = parseInt(chromeMatch[1], 10);
+        const isLegacyBrowser = chromeMajor !== null && chromeMajor < 120;
+
+        return { os, deviceType, browser, chromeMajor, isLegacyBrowser };
+      };
+
+      const uniqueActivityTypes = new Set();
+      let lastReportTime = Date.now();
+
+      for (let i = 0; i < totalRows; i++) {
+        const row = jsonData[i];
+        if (!row) continue;
+
+        const branch = branchKey ? String(row[branchKey] ?? '').trim() : '';
+        let branchCode = codeKey ? String(row[codeKey] ?? '').trim() : '';
+        if (/^\d+$/.test(branchCode) && branchCode.length === 1) {
+          branchCode = branchCode.padStart(2, '0');
+        }
+        const fieldExecutive = userKey ? String(row[userKey] ?? '').trim() : '';
+        const date = dateKey ? normalizeDate(row[dateKey]) : '';
+        const time = timeKey ? normalizeTime(row[timeKey]) : '';
+        const ipAddress = ipKey ? String(row[ipKey] ?? '').trim() : '';
+        const activityType = activityKey ? String(row[activityKey] ?? '').trim().toUpperCase() : 'LOGIN';
+        const userAgent = uaKey ? String(row[uaKey] ?? '').trim() : '';
+
+        if (!branch && !fieldExecutive && !date) continue;
+
+        const districtName = branch || (fieldExecutive.includes('-') ? fieldExecutive.split('-').pop().trim() : 'Unknown');
+        uniqueDistricts.add(districtName);
+        if (date) uniqueTpDates.add(date);
+        if (activityType) uniqueActivityTypes.add(activityType);
+
+        let hour = -1;
+        if (time) {
+          const parsedH = parseInt(time.split(':')[0], 10);
+          if (!isNaN(parsedH) && parsedH >= 0 && parsedH <= 23) hour = parsedH;
+        }
+
+        let dayOfWeek = -1;
+        let isSunday = false;
+        let displayDate = date;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+          const [y, m, d] = date.split('-').map(Number);
+          const dtObj = new Date(Date.UTC(y, m - 1, d));
+          dayOfWeek = dtObj.getUTCDay();
+          isSunday = dayOfWeek === 0;
+          displayDate = `${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}`;
+        }
+
+        const isAfterHours = hour >= 0 && (hour < 9 || hour >= 20);
+        const { os, deviceType, browser, chromeMajor, isLegacyBrowser } = parseUserAgent(userAgent);
+        const rolePrefix = fieldExecutive.includes('_') ? fieldExecutive.split('_')[0].toUpperCase() : 'USER';
+
+        processed.push({
+          id: `${districtName}_${fieldExecutive}_${date}_${time}_${i + 1}`,
+          branch: districtName,
+          district: districtName,
+          branchCode: branchCode || '-',
+          fieldExecutive: fieldExecutive || 'Unknown',
+          rolePrefix,
+          date,
+          displayDate,
+          time,
+          timestampMs: (date && time) ? new Date(`${date}T${time}`).getTime() : (date ? new Date(`${date}T00:00:00`).getTime() : 0),
+          hour,
+          dayOfWeek,
+          isSunday,
+          isAfterHours,
+          ipAddress: ipAddress || '-',
+          activityType: activityType || 'LOGIN',
+          userAgent,
+          os,
+          deviceType,
+          browser,
+          chromeMajor,
+          isLegacyBrowser
+        });
+
+        if (i % 10000 === 0 || Date.now() - lastReportTime > 500) {
+          lastReportTime = Date.now();
+          const percent = 60 + Math.round((i / totalRows) * 38);
+          self.postMessage({
+            type: 'progress',
+            percent,
+            message: `Analyzing Login Activity (${i.toLocaleString()} of ${totalRows.toLocaleString()} rows)...`
+          });
+        }
+      }
+
+      self.postMessage({ type: 'progress', percent: 99, message: 'Finalizing Login Activity Data...' });
+      self.postMessage({
+        type: 'success',
+        data: processed,
+        filters: {
+          uniqueDistricts: Array.from(uniqueDistricts).sort(),
+          uniqueTpDates: Array.from(uniqueTpDates).sort(),
+          uniqueActivityTypes: Array.from(uniqueActivityTypes).sort()
+        }
+      });
+      return;
+    }
+
 
     let lmDist = '';
     let lmRefNo = '';
