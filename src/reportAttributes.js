@@ -150,6 +150,16 @@ export const DEFAULT_REPORT_ATTRIBUTES = {
     'End Trip Photo': ['end_trip_photo', 'End Trip Photo', 'end_trip_image', 'End Trip Image'],
     'EPOD Image': ['EPOD Image', 'Photo', 'photo', 'Delivered Photo', 'Delivered Image', 'Delivered Photos', 'delivered_photo', 'EPOD Photo', 'delivered image', 'epod_image', 'End Trip Image - EPOD', 'EPOD Photos', 'EPOD Link', 'epod_link', 'Delivered Link', 'delivered_image', 'epod_photo']
   },
+  'image-gallery': {
+    'District': ['District', 'District Name', 'TP District', 'Godown District', 'district_name', 'district'],
+    'GSCSCL Godown': ['Destination Godown', 'GSCSCL Godown', 'Godown Name', 'Godown', 'Lifting Location Name', 'Source Godown', 'godown_name', 'godown'],
+    'Vehicle': ['Vehicle Number', 'Vehicle Number User', 'Vehicle', 'Vehicle No', 'Truck Number', 'vehicle_number', 'truck_number', 'Truck No', 'vehicle', 'Truck'],
+    'Reference Number': ['Reference Number', 'Delivery Challan Number', 'DC Number', 'Reference No', 'Ref No', 'DC No', 'DC No.', 'TP Number', 'RO Number'],
+    'Start Trip Image': ['start_trip_photo', 'Start Trip Image', 'Start Trip Photo', 'Start Photo', 'Start Image', 'start_trip_image'],
+    'End Trip Photo': ['end_trip_photo', 'End Trip Photo', 'end_trip_image', 'End Trip Image'],
+    'EPOD Image': ['Photo', 'photo', 'EPOD Image', 'Delivered Photo', 'Delivered Image', 'EPOD Photo', 'epod_image'],
+    'Signature': ['Signature', 'EPOD Signature', 'signature']
+  },
   'login-activity': {
     'Branch': ['Branch', 'District', 'Branch Name', 'Office', 'branch', 'district'],
     'Branch Code': ['Branch Code', 'Code', 'branch_code', 'BranchCode'],

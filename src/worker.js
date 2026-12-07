@@ -334,8 +334,8 @@ self.onmessage = async (e) => {
                 isValid = false;
                 expectedColumns = 'Branch, Branch Code, Field Executive, Date, Time, IP Address, Activity Type, User Agent';
             }
-        } else if (activeReport === 'epod-photo-analysis') {
-            // Very lenient validation for EPOD photo analysis
+        } else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') {
+            // Very lenient validation for EPOD photo analysis & Image Gallery
             isValid = true;
         } else {
             // Strict check: At least ONE standard attribute must have a matching header
@@ -466,7 +466,7 @@ self.onmessage = async (e) => {
            isValid = false;
            expectedColumns = 'Branch, Branch Code, Field Executive, Date, Time, IP Address, Activity Type, User Agent';
          }
-       } else if (activeReport === 'epod-photo-analysis') {
+       } else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') {
          isValid = true;
        }
     }
@@ -1107,7 +1107,7 @@ self.onmessage = async (e) => {
        return;
     }
 
-    if (activeReport === 'epod-photo-analysis') {
+    if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') {
       const totalRows = jsonData.length;
       const keySet = new Set();
       (firstHeadersRaw || []).forEach(h => {
@@ -1128,7 +1128,9 @@ self.onmessage = async (e) => {
       const hasLmPhotoCols = cleanKeySet.has('start trip image') || cleanKeySet.has('epod image');
       const hasLmDomainCols = cleanKeySet.has('delivery challan number') || cleanKeySet.has('dc creation date') || cleanKeySet.has('fps name') || cleanKeySet.has('fps id') || cleanKeySet.has('gscscl godown') || cleanKeySet.has('vehicle number user') || cleanKeySet.has('lr number');
 
-      let detectedMileType = epodPhotoMode === 'first-mile' ? 'first-mile' : 'last-mile';
+      let detectedMileType = activeReport === 'image-gallery'
+        ? 'first-mile'
+        : (epodPhotoMode === 'first-mile' ? 'first-mile' : 'last-mile');
       if (hasFmPhotoCols && !hasLmPhotoCols) {
         detectedMileType = 'first-mile';
       } else if (hasLmPhotoCols && !hasFmPhotoCols) {
@@ -1169,6 +1171,10 @@ self.onmessage = async (e) => {
       const fpsNameKey = findKey(['FPS Name', 'Area ID/FPS Name']);
       const tpNumberKey = findKey(['TP Number', 'TP No']);
       const roNumberKey = findKey(['RO Number', 'RO ID']);
+      const commodityKey = findKey(['Commodity', 'Commodity Name']);
+      const transporterKey = findKey(['Transporter Name', 'Transporter']);
+      const signatureKey = findKey(['Signature', 'EPOD Signature', 'signature']);
+      const notDeliveredKey = findKey(['EPOD Not Delivered Image', 'Not Delivered Image']);
 
       const vehicleKey = findKey(
         ['Vehicle Number User', 'Vehicle Number', 'Vehicle', 'Vehicle No', 'Truck Number', 'vehicle_number', 'truck_number', 'Truck No', 'vehicle', 'Truck'],
@@ -1228,9 +1234,13 @@ self.onmessage = async (e) => {
         const tpNumber = tpNumberKey ? String(row[tpNumberKey] || '').trim() : '';
         const roNumber = roNumberKey ? String(row[roNumberKey] || '').trim() : '';
         const refNo = refNoKey ? String(row[refNoKey] || '').trim() : '';
+        const commodity = commodityKey ? String(row[commodityKey] || '').trim() : '';
+        const transporter = transporterKey ? String(row[transporterKey] || '').trim() : '';
         const startTripImage = startImgKey ? cleanImageUrl(String(row[startImgKey] || '')) : '';
         const endTripPhoto = (isFirstMile && endTripImgKey) ? cleanImageUrl(String(row[endTripImgKey] || '')) : '';
         const epodImage = epodImgKey ? cleanImageUrl(String(row[epodImgKey] || '')) : '';
+        const signatureImage = signatureKey ? cleanImageUrl(String(row[signatureKey] || '')) : '';
+        const notDeliveredImage = notDeliveredKey ? cleanImageUrl(String(row[notDeliveredKey] || '')) : '';
 
         let tripDate = '';
         if (dateKey && row[dateKey]) {
@@ -1238,7 +1248,7 @@ self.onmessage = async (e) => {
         }
 
         // Only skip if row is entirely empty
-        if (!vehicle && !district && !godown && !refNo && !startTripImage && !endTripPhoto && !epodImage) {
+        if (!vehicle && !district && !godown && !refNo && !startTripImage && !endTripPhoto && !epodImage && !signatureImage && !notDeliveredImage) {
           continue;
         }
 
@@ -1251,11 +1261,15 @@ self.onmessage = async (e) => {
           fpsName: fpsName || '',
           tpNumber: tpNumber || '',
           roNumber: roNumber || '',
+          commodity: commodity || '',
+          transporter: transporter || '',
           vehicle: vehicle || 'N/A',
           refNo: refNo || 'N/A',
           startTripImage: startTripImage || '',
           endTripPhoto: endTripPhoto || '',
           epodImage: epodImage || '',
+          signatureImage: signatureImage || '',
+          notDeliveredImage: notDeliveredImage || '',
           tripDate: tripDate || 'N/A'
         });
 

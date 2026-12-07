@@ -17,7 +17,8 @@ const reportNames = {
   'penalty-epod': 'Last Mile EPOD Penalty',
   'last-mile-commodity': 'Last Mile Commodity Wise',
   'ro-allocation-dsm': 'RO Allocation',
-  'epod-photo-analysis': 'EPOD Photo Analysis'
+  'epod-photo-analysis': 'EPOD Photo Analysis',
+  'image-gallery': 'Image Gallery'
 };
 
 // The expected username for admin access

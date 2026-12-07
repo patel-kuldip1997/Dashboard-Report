@@ -1,5 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { Home, Layers, Route, UploadCloud, FileSpreadsheet, Download, Building2, Truck, FileText, Filter, AlertCircle, Database, Menu, X, ChevronDown, ChevronRight, FileDown, Settings, GripVertical, History, Trash2, FolderOpen, Search, CheckCircle, Repeat, MapPin, BarChart2, Camera, Image as ImageIcon, Save, RotateCcw, ShieldCheck, Bell } from 'lucide-react';
+import { Home, Layers, Route, UploadCloud, FileSpreadsheet, Download, Building2, Truck, FileText, Filter, AlertCircle, Database, Menu, X, ChevronDown, ChevronRight, FileDown, Settings, GripVertical, History, Trash2, FolderOpen, Search, CheckCircle, Repeat, MapPin, BarChart2, Camera, Image as ImageIcon, Images, Save, RotateCcw, ShieldCheck, Bell } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -10,6 +10,7 @@ import CustomizeReport from './components/CustomizeReport';
 import PenaltyDashboard from './components/PenaltyDashboard';
 import GpsAnalysisDashboard from './components/GpsAnalysisDashboard';
 import EpodPhotoAnalysisDashboard from './components/EpodPhotoAnalysisDashboard';
+import ImageGalleryDashboard from './components/ImageGalleryDashboard';
 import LoginActivityDashboard from './components/LoginActivityDashboard';
 import { analyzeLoginActivity } from './utils/loginActivityProcessor';
 import { exportLoginActivityExcel, exportLoginActivityPDF } from './utils/loginActivityExports';
@@ -1053,6 +1054,8 @@ function App() {
       return "Last Mile Commodity Wise Report";
     } else if (reportKey === 'epod-photo-analysis') {
       return tab === 'first-mile' ? "First Mile (RO4) - EPOD Photo Analysis" : "Last Mile - EPOD Photo Analysis";
+    } else if (reportKey === 'image-gallery') {
+      return "Image Gallery (RO4 / EPOD Photos)";
     } else if (reportKey === 'login-activity') {
       return "District Login Activity & Portal Compliance Report";
     } else if (reportKey === 'lm-alerts') {
@@ -1164,7 +1167,7 @@ function App() {
     else if (activeReport === 'penalty-epod') defaultConf = [...DEFAULT_PENALTY_EPOD_CONFIG];
     else if (activeReport === 'vehicle-assigned') defaultConf = [...DEFAULT_VEHICLE_ASSIGNED_CONFIG];
     else if (activeReport === 'weighbridge-report') defaultConf = [...DEFAULT_WEIGHBRIDGE_CONFIG];
-    else if (activeReport === 'epod-photo-analysis') defaultConf = [...DEFAULT_EPOD_PHOTO_ANALYSIS_CONFIG];
+    else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') defaultConf = [...DEFAULT_EPOD_PHOTO_ANALYSIS_CONFIG];
     else if (activeReport === 'login-activity') defaultConf = [...DEFAULT_LOGIN_ACTIVITY_CONFIG];
     else if (activeReport === 'lm-alerts') defaultConf = [...DEFAULT_LM_ALERTS_CONFIG];
     else if (activeReport === 'first-mile-vehicle-registered') defaultConf = fmVehicleTab === 'vehicles' ? [...DEFAULT_FM_VEHICLE_DETAIL_CONFIG] : (fmVehicleTab === 'count-summary' ? [...DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG] : [...DEFAULT_FM_VEHICLE_SUMMARY_CONFIG]);
@@ -1303,6 +1306,7 @@ function App() {
   const [firstMileMenuOpen, setFirstMileMenuOpen] = useState(true);
   const [lastMileMenuOpen, setLastMileMenuOpen] = useState(true);
   const [analyticsMenuOpen, setAnalyticsMenuOpen] = useState(true);
+  const [epodPhotoMenuOpen, setEpodPhotoMenuOpen] = useState(true);
   const [templatesMenuOpen, setTemplatesMenuOpen] = useState(true);
   const [penaltyMenuOpen, setPenaltyMenuOpen] = useState(true);
   const [amulOperationsOpen, setAmulOperationsOpen] = useState(true);
@@ -2592,7 +2596,7 @@ function App() {
        return filtered;
     }
 
-    if (activeReport === 'eta-route' || activeReport === 'penalty-epod' || activeReport === 'epod-photo-analysis' || activeReport === 'login-activity' || activeReport === 'lm-alerts') {
+    if (activeReport === 'eta-route' || activeReport === 'penalty-epod' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts') {
        return filtered;
     }
 
@@ -5203,12 +5207,67 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                   <AlertCircle className="nav-icon" size={16} />
                   <span>ETA Route</span>
                 </div>
-                <div 
-                  className={`nav-item ${activeReport === 'epod-photo-analysis' ? 'active' : ''}`}
-                  onClick={() => handleMenuClick('epod-photo-analysis')}
-                >
-                  <Camera className="nav-icon" size={16} />
-                  <span>EPOD Photo Analysis</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <div
+                    className={`nav-item ${(activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') && !epodPhotoMenuOpen ? 'active' : ''}`}
+                    onClick={() => setEpodPhotoMenuOpen(prev => !prev)}
+                    style={{
+                      justifyContent: 'space-between',
+                      color: (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') ? '#FFFFFF' : undefined
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+                      <Camera className="nav-icon" size={16} />
+                      <span>EPOD Photo Analysis</span>
+                    </span>
+                    {epodPhotoMenuOpen ? <ChevronDown size={14} style={{ opacity: 0.7 }} /> : <ChevronRight size={14} style={{ opacity: 0.7 }} />}
+                  </div>
+
+                  {epodPhotoMenuOpen && (
+                    <div style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '3px',
+                      marginLeft: '18px',
+                      paddingLeft: '10px',
+                      borderLeft: '1.5px solid rgba(255, 255, 255, 0.14)',
+                      marginTop: '2px',
+                      marginBottom: '2px'
+                    }}>
+                      <div
+                        className={`nav-item ${activeReport === 'epod-photo-analysis' && epodPhotoTab === 'first-mile' ? 'active' : ''}`}
+                        onClick={() => {
+                          setEpodPhotoTab('first-mile');
+                          handleMenuClick('epod-photo-analysis');
+                        }}
+                        style={{ padding: '7px 10px', fontSize: '0.82rem' }}
+                      >
+                        <Truck className="nav-icon" size={14} />
+                        <span>First Mile (RO4)</span>
+                      </div>
+
+                      <div
+                        className={`nav-item ${activeReport === 'epod-photo-analysis' && epodPhotoTab === 'last-mile' ? 'active' : ''}`}
+                        onClick={() => {
+                          setEpodPhotoTab('last-mile');
+                          handleMenuClick('epod-photo-analysis');
+                        }}
+                        style={{ padding: '7px 10px', fontSize: '0.82rem' }}
+                      >
+                        <FileText className="nav-icon" size={14} />
+                        <span>Last Mile</span>
+                      </div>
+
+                      <div
+                        className={`nav-item ${activeReport === 'image-gallery' ? 'active' : ''}`}
+                        onClick={() => handleMenuClick('image-gallery')}
+                        style={{ padding: '7px 10px', fontSize: '0.82rem' }}
+                      >
+                        <Images className="nav-icon" size={14} />
+                        <span>Image Gallery</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div 
                   className={`nav-item ${activeReport === 'login-activity' ? 'active' : ''}`}
@@ -5354,7 +5413,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
           {activeReport === 'customize-report' && <CustomizeReport />}
 
         {/* Render content based on active report */}
-        {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'first-mile-vehicle-registered' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis' || activeReport === 'login-activity' || activeReport === 'lm-alerts') && (
+        {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'first-mile-vehicle-registered' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts') && (
           <>
             <div className="page-header">
               <div style={{ flex: 1, maxWidth: '72%' }}>
@@ -5797,7 +5856,9 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                         ? (epodPhotoTab === 'first-mile'
                             ? 'Upload First Mile (RO4) Raw Data'
                             : 'Upload Last Mile Raw Data')
-                        : 'Upload Raw Data'}
+                        : activeReport === 'image-gallery'
+                          ? 'Upload RO4 / Raw Data for Image Gallery'
+                          : 'Upload Raw Data'}
                 </h3>
                 <p className="upload-subtitle">
                   {activeReport === 'login-activity'
@@ -5808,7 +5869,9 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                         ? (epodPhotoTab === 'first-mile'
                             ? 'Drag and drop First Mile RO4 (.csv, .xlsx, .xls) — shows 3 photos: start_trip_photo, end_trip_photo & Godown Manager EPOD'
                             : 'Drag and drop Last Mile (.csv, .xlsx, .xls) — shows 2 photos: Start Trip Image & EPOD Image')
-                        : 'Drag and drop your Excel file here or click to browse'}
+                        : activeReport === 'image-gallery'
+                          ? 'Drag and drop RO4 or Last Mile (.csv, .xlsx, .xls) here to view all trip photos in Gallery View'
+                          : 'Drag and drop your Excel file here or click to browse'}
                 </p>
               </div>
             )}
@@ -6064,6 +6127,8 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                 <LoginActivityDashboard data={rawData} reportTitle={reportTitle} />
               ) : activeReport === 'lm-alerts' ? (
                 <LmAlertsDashboard data={rawData} reportTitle={reportTitle} />
+              ) : activeReport === 'image-gallery' ? (
+                <ImageGalleryDashboard data={displayData} rawData={rawData} />
               ) : (
               <div className="glass-panel" style={{ padding: '24px' }}>
                 <div className="filter-bar">
@@ -6931,7 +6996,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                     else if (activeReport === 'eta-route') defaultConf = DEFAULT_ETA_ROUTE_CONFIG;
                     else if (activeReport === 'vehicle-assigned') defaultConf = DEFAULT_VEHICLE_ASSIGNED_CONFIG;
                     else if (activeReport === 'weighbridge-report') defaultConf = DEFAULT_WEIGHBRIDGE_CONFIG;
-                    else if (activeReport === 'epod-photo-analysis') defaultConf = DEFAULT_EPOD_PHOTO_ANALYSIS_CONFIG;
+                    else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') defaultConf = DEFAULT_EPOD_PHOTO_ANALYSIS_CONFIG;
                     else if (activeReport === 'login-activity') defaultConf = DEFAULT_LOGIN_ACTIVITY_CONFIG;
                     else if (activeReport === 'lm-alerts') defaultConf = DEFAULT_LM_ALERTS_CONFIG;
                     else if (activeReport === 'first-mile-vehicle-registered') defaultConf = fmVehicleTab === 'vehicles' ? DEFAULT_FM_VEHICLE_DETAIL_CONFIG : (fmVehicleTab === 'count-summary' ? DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG : DEFAULT_FM_VEHICLE_SUMMARY_CONFIG);

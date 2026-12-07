@@ -5,6 +5,7 @@ import {
   FileText,
   MapPin,
   Camera,
+  Images,
   Repeat,
   AlertCircle,
   Settings,
@@ -342,6 +343,15 @@ const REPORT_MODULES = [
     category: 'analytics',
     categoryLabel: 'Analytics',
     icon: Camera
+  },
+  {
+    id: 'image-gallery',
+    title: 'Image Gallery',
+    desc: 'Unified gallery view of all RO4 & EPOD trip photos with lightbox navigation, zoom/rotate & grid PDF export.',
+    category: 'analytics',
+    categoryLabel: 'Analytics',
+    badge: 'NEW',
+    icon: Images
   },
   {
     id: 'login-activity',
