@@ -114,12 +114,14 @@ const getRowField = (row, normKeyMap, aliases) => {
 export const processFirstMileVehicleRegisteredData = ({
   vehicleMasterData,
   transporterMasterData,
-  ro4Data,
+  ro4Data = null,
   onProgress = () => {}
 }) => {
-  if (!vehicleMasterData || !transporterMasterData || !ro4Data) {
-    throw new Error('Please upload all 3 required files: FM Vehicle Master, FM Transporter Master, and RO4.');
+  if (!vehicleMasterData || !transporterMasterData) {
+    throw new Error('Please upload both required files: FM Vehicle Master and FM Transporter Master.');
   }
+
+  const hasRo4 = Boolean(ro4Data);
 
   onProgress(15, 'Reading FM Transporter Master...');
   const tmRows = parseWorkbookRowsWithHints(transporterMasterData, ['transporter', 'district', 'transid']);
@@ -129,15 +131,21 @@ export const processFirstMileVehicleRegisteredData = ({
   const vmRows = parseWorkbookRowsWithHints(vehicleMasterData, ['trucknumber', 'usermapping', 'transportername']);
   const vmKeyMap = buildNormKeyMap(vmRows);
 
-  onProgress(55, 'Reading RO4 Raw Data...');
-  const ro4Rows = parseWorkbookRowsWithHints(ro4Data, ['vehiclenumber', 'referencenumber', 'district', 'transporterid']);
-  const ro4KeyMap = buildNormKeyMap(ro4Rows);
+  let ro4Rows = [];
+  let ro4KeyMap = new Map();
+  if (hasRo4) {
+    onProgress(55, 'Reading RO4 Raw Data...');
+    ro4Rows = parseWorkbookRowsWithHints(ro4Data, ['vehiclenumber', 'referencenumber', 'district', 'transporterid']);
+    ro4KeyMap = buildNormKeyMap(ro4Rows);
+  } else {
+    onProgress(55, 'RO4 not provided — processing Vehicle & Transporter Masters...');
+  }
 
   if (tmRows.length === 0 || vmRows.length === 0) {
     throw new Error('FM Vehicle Master or FM Transporter Master appears empty or invalid.');
   }
 
-  onProgress(75, 'Mapping Vehicles, Transporters & Checking RO4 Usage...');
+  onProgress(75, hasRo4 ? 'Mapping Vehicles, Transporters & Checking RO4 Usage...' : 'Mapping Vehicles & Transporters District-Wise...');
 
   // 1. Build Transporter Master lookup keyed by 'fm' + trans ID and District code
   const transporterByBranch = new Map();
@@ -374,8 +382,8 @@ export const processFirstMileVehicleRegisteredData = ({
           .join(', ')
       : '';
 
-    let usageStatus = 'Unused in RO4';
-    if (isUsedInRo4) {
+    let usageStatus = hasRo4 ? 'Unused in RO4' : 'RO4 Not Uploaded';
+    if (hasRo4 && isUsedInRo4) {
       if (ro4OwnBranchTrips === 0 && ro4OtherBranchTrips > 0) {
         usageStatus = 'Used in Other District';
       } else if (ro4OtherBranchTrips > 0) {
@@ -389,8 +397,8 @@ export const processFirstMileVehicleRegisteredData = ({
     if (hasUnmatchedBranch) remarkParts.push('Unmapped Branch');
     if (isMultiMapped) remarkParts.push(`Multi-Mapped (${mappedBranchCount} districts: ${allMappedDistricts})`);
     if (hasNameMismatch) remarkParts.push('VM-TM Name Mismatch');
-    if (isCrossDistrictUsed) remarkParts.push('Used in Other District/Transporter');
-    if (!isUsedInRo4) remarkParts.push('Unused in RO4');
+    if (hasRo4 && isCrossDistrictUsed) remarkParts.push('Used in Other District/Transporter');
+    if (hasRo4 && !isUsedInRo4) remarkParts.push('Unused in RO4');
     const remarks = remarkParts.length > 0 ? remarkParts.join(' | ') : 'OK';
 
     districtSet.add(district);
@@ -456,6 +464,7 @@ export const processFirstMileVehicleRegisteredData = ({
   });
 
   const stats = {
+    hasRo4,
     totalVmRows: vmRows.length,
     blankTruckRowsSkipped,
     continuationMappingRows,

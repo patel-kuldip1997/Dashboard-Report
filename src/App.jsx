@@ -1531,12 +1531,12 @@ function App() {
   };
 
   const handleProcessFmVehicleFiles = () => {
-    if (!fmVehicleMasterFile || !fmTransporterMasterFile || !fmRo4File) {
-      showToast('Please upload all 3 files: FM Vehicle Master, FM Transporter Master, and RO4.', 'error', 4000);
+    if (!fmVehicleMasterFile || !fmTransporterMasterFile) {
+      showToast('Please upload FM Vehicle Master and FM Transporter Master (RO4 is optional).', 'error', 4000);
       return;
     }
     setIsLoading(true);
-    setProgress({ percent: 5, message: 'Reading 3 Uploaded Files...' });
+    setProgress({ percent: 5, message: fmRo4File ? 'Reading 3 Uploaded Files...' : 'Reading 2 Master Files...' });
     setDistrictFilter(null);
     setVehicleFilter(null);
     setGlobalSearchTerm('');
@@ -1553,9 +1553,9 @@ function App() {
     Promise.all([
       readAsArrayBuffer(fmVehicleMasterFile),
       readAsArrayBuffer(fmTransporterMasterFile),
-      readAsArrayBuffer(fmRo4File)
+      fmRo4File ? readAsArrayBuffer(fmRo4File) : Promise.resolve(null)
     ]).then(([vmBuf, tmBuf, ro4Buf]) => {
-      setProgress({ percent: 15, message: 'Processing Master Mappings & RO4 Usage...' });
+      setProgress({ percent: 15, message: ro4Buf ? 'Processing Master Mappings & RO4 Usage...' : 'Processing District-Transporter Vehicle Mappings...' });
       const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 
       worker.onmessage = (e) => {
@@ -1591,6 +1591,7 @@ function App() {
         worker.terminate();
       };
 
+      const transferables = ro4Buf ? [vmBuf, tmBuf, ro4Buf] : [vmBuf, tmBuf];
       worker.postMessage(
         {
           activeReport: 'first-mile-vehicle-registered',
@@ -1598,7 +1599,7 @@ function App() {
           transporterMasterData: tmBuf,
           ro4Data: ro4Buf
         },
-        [vmBuf, tmBuf, ro4Buf]
+        transferables
       );
     }).catch(() => {
       setIsLoading(false);
@@ -5507,10 +5508,10 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                 >
                   <div>
                     <div style={{ fontWeight: '600', fontSize: '0.95rem', color: 'var(--text-main)' }}>
-                      Quick Upload All 3 Files Together (Optional)
+                      Quick Upload Files Together (Optional)
                     </div>
                     <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      Drag &amp; drop or select FM_Vehicle_Master, FM_Transpoter_Master, and RO4 together — auto-detected by filename.
+                      Drag &amp; drop or select FM_Vehicle_Master, FM_Transpoter_Master (and optional RO4) together — auto-detected by filename.
                     </div>
                   </div>
                   <div>
@@ -5529,7 +5530,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                     >
                       <UploadCloud size={16} />
-                      Select All 3 Files
+                      Select Files
                     </button>
                   </div>
                 </div>
@@ -5587,9 +5588,9 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                       style={{ display: 'none' }}
                     />
                     <FileSpreadsheet className="upload-icon" style={{ color: fmRo4File ? '#10b981' : undefined }} />
-                    <h3 className="upload-title">3. RO4 Raw Data</h3>
+                    <h3 className="upload-title">3. RO4 Raw Data (Optional)</h3>
                     <p className="upload-subtitle" style={{ color: fmRo4File ? '#10b981' : 'var(--text-muted)', fontWeight: fmRo4File ? '600' : 'normal' }}>
-                      {fmRo4File ? `✓ ${fmRo4File.name}` : 'Upload RO4 (.xlsx / .csv)'}
+                      {fmRo4File ? `✓ ${fmRo4File.name}` : 'Optional: Upload RO4 (.xlsx / .csv) for usage'}
                     </p>
                   </div>
                 </div>
@@ -5599,13 +5600,13 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                     <button
                       type="button"
                       className="btn-primary"
-                      disabled={!fmVehicleMasterFile || !fmTransporterMasterFile || !fmRo4File}
+                      disabled={!fmVehicleMasterFile || !fmTransporterMasterFile}
                       onClick={handleProcessFmVehicleFiles}
                       style={{
                         padding: '14px 40px',
                         fontSize: '1.1rem',
-                        opacity: (!fmVehicleMasterFile || !fmTransporterMasterFile || !fmRo4File) ? 0.5 : 1,
-                        cursor: (!fmVehicleMasterFile || !fmTransporterMasterFile || !fmRo4File) ? 'not-allowed' : 'pointer'
+                        opacity: (!fmVehicleMasterFile || !fmTransporterMasterFile) ? 0.5 : 1,
+                        cursor: (!fmVehicleMasterFile || !fmTransporterMasterFile) ? 'not-allowed' : 'pointer'
                       }}
                     >
                       Generate Vehicle Registered Report

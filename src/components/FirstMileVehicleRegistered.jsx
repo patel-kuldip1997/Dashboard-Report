@@ -618,7 +618,7 @@ export default function FirstMileVehicleRegistered({
           color: 'var(--text-main)'
         }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600', color: '#3b82f6' }}>
-            <Info size={15} /> Master &amp; RO4 Audit:
+            <Info size={15} /> {stats.hasRo4 === false ? 'Master Audit:' : 'Master & RO4 Audit:'}
           </span>
           <span>VM Rows: <strong>{stats.totalVmRows?.toLocaleString()}</strong></span>
           {stats.continuationMappingRows > 0 && (
@@ -630,7 +630,11 @@ export default function FirstMileVehicleRegistered({
           {stats.duplicateMappingRows > 0 && (
             <span>Duplicate Rows Deduplicated: <strong>{stats.duplicateMappingRows}</strong></span>
           )}
-          <span>RO4 Trips: <strong>{stats.totalRo4Rows?.toLocaleString()}</strong> ({stats.uniqueRo4Vehicles?.toLocaleString()} unique vehicles)</span>
+          {stats.hasRo4 === false ? (
+            <span style={{ color: 'var(--text-muted)' }}>RO4: <strong>Not Uploaded (Masters Only)</strong></span>
+          ) : (
+            <span>RO4 Trips: <strong>{stats.totalRo4Rows?.toLocaleString()}</strong> ({stats.uniqueRo4Vehicles?.toLocaleString()} unique vehicles)</span>
+          )}
           {stats.unregisteredRo4Count > 0 && (
             <span style={{ color: '#ef4444' }}>RO4 Vehicles Missing in Master: <strong>{stats.unregisteredRo4Count}</strong></span>
           )}
