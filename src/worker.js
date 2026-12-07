@@ -55,7 +55,7 @@ const cleanImageUrl = (raw) => {
 };
 
 self.onmessage = async (e) => {
-  const { data, trackingData, activeReport, etaApiKey, etaVehicleType, weighbridgeVendors, customAttributes } = e.data;
+  const { data, trackingData, activeReport, etaApiKey, etaVehicleType, weighbridgeVendors, customAttributes, epodPhotoMode } = e.data;
 
   if (activeReport === 'first-mile-vehicle-registered') {
     try {
@@ -1109,8 +1109,37 @@ self.onmessage = async (e) => {
 
     if (activeReport === 'epod-photo-analysis') {
       const totalRows = jsonData.length;
-      const sampleRow = jsonData[0] || {};
-      const allKeys = Object.keys(sampleRow);
+      const keySet = new Set();
+      (firstHeadersRaw || []).forEach(h => {
+        if (h !== undefined && h !== null && String(h).trim() !== '') keySet.add(String(h));
+      });
+      const sampleLimit = Math.min(totalRows, 100);
+      for (let s = 0; s < sampleLimit; s++) {
+        if (jsonData[s]) {
+          Object.keys(jsonData[s]).forEach(k => keySet.add(k));
+        }
+      }
+      const allKeys = Array.from(keySet);
+      const cleanKeySet = new Set(allKeys.map(k => String(k || '').trim().toLowerCase()));
+
+      // Detect First Mile (RO4: start_trip_photo, end_trip_photo, Photo) vs Last Mile (Start Trip Image, EPOD Image)
+      const hasFmPhotoCols = cleanKeySet.has('start_trip_photo') || cleanKeySet.has('end_trip_photo') || cleanKeySet.has('photo');
+      const hasFmDomainCols = cleanKeySet.has('ro id') || cleanKeySet.has('ro number') || cleanKeySet.has('tp number') || cleanKeySet.has('source godown') || cleanKeySet.has('destination godown') || cleanKeySet.has('nic_tp_id') || cleanKeySet.has('tp date');
+      const hasLmPhotoCols = cleanKeySet.has('start trip image') || cleanKeySet.has('epod image');
+      const hasLmDomainCols = cleanKeySet.has('delivery challan number') || cleanKeySet.has('dc creation date') || cleanKeySet.has('fps name') || cleanKeySet.has('fps id') || cleanKeySet.has('gscscl godown') || cleanKeySet.has('vehicle number user') || cleanKeySet.has('lr number');
+
+      let detectedMileType = epodPhotoMode === 'first-mile' ? 'first-mile' : 'last-mile';
+      if (hasFmPhotoCols && !hasLmPhotoCols) {
+        detectedMileType = 'first-mile';
+      } else if (hasLmPhotoCols && !hasFmPhotoCols) {
+        detectedMileType = 'last-mile';
+      } else if (hasFmDomainCols && !hasLmDomainCols) {
+        detectedMileType = 'first-mile';
+      } else if (hasLmDomainCols && !hasFmDomainCols) {
+        detectedMileType = 'last-mile';
+      }
+
+      const isFirstMile = detectedMileType === 'first-mile';
 
       const findKey = (priorityList, fallbackCheck) => {
         for (const p of priorityList) {
@@ -1126,36 +1155,62 @@ self.onmessage = async (e) => {
 
       const districtKey = findKey(
         ['District', 'District Name', 'TP District', 'Godown District', 'district_name', 'district'],
-        k => k.includes('district')
+        k => k.includes('district') && !k.includes('code')
       );
 
       const godownKey = findKey(
-        ['GSCSCL Godown', 'Godown Name', 'Godown', 'Destination Godown', 'Lifting Location Name', 'Source Godown', 'godown_name', 'godown'],
+        isFirstMile
+          ? ['Destination Godown', 'GSCSCL Godown', 'Godown Name', 'Godown', 'Lifting Location Name', 'Source Godown', 'godown_name', 'godown']
+          : ['GSCSCL Godown', 'Godown Name', 'Godown', 'Destination Godown', 'Lifting Location Name', 'Source Godown', 'godown_name', 'godown'],
         k => k.includes('godown') || k.includes('destination') || k.includes('location')
       );
 
+      const sourceGodownKey = findKey(['Source Godown', 'New FCI Location name', 'Lifting Location Name']);
+      const fpsNameKey = findKey(['FPS Name', 'Area ID/FPS Name']);
+      const tpNumberKey = findKey(['TP Number', 'TP No']);
+      const roNumberKey = findKey(['RO Number', 'RO ID']);
+
       const vehicleKey = findKey(
-        ['Vehicle', 'Vehicle Number', 'Vehicle No', 'Truck Number', 'vehicle_number', 'truck_number', 'Truck No', 'vehicle', 'Truck'],
-        k => k.includes('vehicle') || k.includes('truck')
+        ['Vehicle Number User', 'Vehicle Number', 'Vehicle', 'Vehicle No', 'Truck Number', 'vehicle_number', 'truck_number', 'Truck No', 'vehicle', 'Truck'],
+        k => (k.includes('vehicle') || k.includes('truck')) && !k.includes('response') && !k.includes('capacity') && !k.includes('entry') && !k.includes('exit') && !k.includes('status') && !k.includes('assign') && !k.includes('unassign') && !k.includes('old') && !k.includes('chit') && !k.includes('login')
       );
 
-      const startImgKey = findKey(
-        ['Start Trip Image', 'Start Trip Photo', 'Start Photo', 'Start Image', 'start_trip_image', 'start_trip_photo', 'Start Trip Photos', 'start trip photo', 'start trip image', 'Start Trip', 'Start Trip Link', 'start_trip_link', 'start_photo', 'start_image'],
-        k => k.includes('start') && (k.includes('image') || k.includes('photo') || k.includes('link') || k.includes('pic') || k.includes('url') || k.includes('img'))
-      );
+      const startImgKey = isFirstMile
+        ? findKey(
+            ['start_trip_photo', 'Start Trip Photo', 'Start Trip Image', 'start_trip_image', 'Start Photo', 'Start Image'],
+            k => k.includes('start') && (k.includes('photo') || k.includes('image') || k.includes('pic') || k.includes('url') || k.includes('img'))
+          )
+        : findKey(
+            ['Start Trip Image', 'Start Trip Photo', 'Start Photo', 'Start Image', 'start_trip_image', 'start_trip_photo', 'Start Trip Photos', 'start trip photo', 'start trip image', 'Start Trip', 'Start Trip Link', 'start_trip_link', 'start_photo', 'start_image'],
+            k => k.includes('start') && (k.includes('image') || k.includes('photo') || k.includes('link') || k.includes('pic') || k.includes('url') || k.includes('img'))
+          );
 
-      const epodImgKey = findKey(
-        ['EPOD Image', 'Delivered Photo', 'Delivered Image', 'Delivered Photos', 'delivered_photo', 'end_trip_image', 'End Trip Image', 'EPOD Photo', 'delivered image', 'Delivered Image', 'epod_image', 'End Trip Image - EPOD', 'EPOD Photos', 'EPOD Link', 'epod_link', 'End Trip Photo', 'Delivered Link', 'delivered_image', 'epod_photo'],
-        k => (k.includes('epod') || k.includes('deliver') || k.includes('end')) && (k.includes('image') || k.includes('photo') || k.includes('link') || k.includes('pic') || k.includes('url') || k.includes('img'))
-      );
+      const endTripImgKey = isFirstMile
+        ? findKey(
+            ['end_trip_photo', 'End Trip Photo', 'end_trip_image', 'End Trip Image'],
+            k => k.includes('end') && (k.includes('photo') || k.includes('image') || k.includes('pic') || k.includes('url') || k.includes('img'))
+          )
+        : null;
+
+      const epodImgKey = isFirstMile
+        ? findKey(
+            ['Photo', 'photo', 'EPOD Photo', 'epod_photo', 'EPOD Image', 'epod_image', 'Delivered Photo', 'delivered_photo', 'Delivered Image', 'delivered_image'],
+            null
+          )
+        : findKey(
+            ['EPOD Image', 'Delivered Photo', 'Delivered Image', 'Delivered Photos', 'delivered_photo', 'EPOD Photo', 'delivered image', 'epod_image', 'End Trip Image - EPOD', 'EPOD Photos', 'EPOD Link', 'epod_link', 'Delivered Link', 'delivered_image', 'epod_photo', 'end_trip_image', 'End Trip Image', 'End Trip Photo'],
+            k => (k.includes('epod') || k.includes('deliver')) && !k.includes('signature') && !k.includes('not delivered') && (k.includes('image') || k.includes('photo') || k.includes('link') || k.includes('pic') || k.includes('url') || k.includes('img'))
+          );
 
       const refNoKey = findKey(
-        ['Reference Number', 'DC Number', 'Reference No', 'Ref No', 'DC No', 'DC No.', 'Delivery Challan Number', 'Delivery Challan No', 'ref_no', 'dc_no', 'DC', 'Invoice No', 'Invoice Number'],
+        ['Reference Number', 'Delivery Challan Number', 'DC Number', 'Reference No', 'Ref No', 'DC No', 'DC No.', 'Delivery Challan No', 'ref_no', 'dc_no', 'DC', 'Invoice No', 'Invoice Number'],
         k => k.includes('dc') || k.includes('reference') || k.includes('challan') || k.includes('invoice') || k.includes('ref')
       );
 
       const dateKey = findKey(
-        ['Date of Trip', 'Trip Date', 'TP date', 'TP Date', 'DC Creation Date', 'Created At', 'Date', 'Start Trip Date', 'trip_date'],
+        isFirstMile
+          ? ['TP date', 'TP Date', 'TP Job creation Date', 'EPOD Date', 'Date of Trip', 'Trip Date', 'Date', 'trip_date']
+          : ['DC Creation Date', 'Trip create date', 'Created At', 'Date of Trip', 'Trip Date', 'TP date', 'TP Date', 'Date', 'Start Trip Date', 'trip_date'],
         k => k.includes('date') || k.includes('time')
       );
 
@@ -1168,8 +1223,13 @@ self.onmessage = async (e) => {
         const vehicle = vehicleKey ? String(row[vehicleKey] || '').trim() : '';
         const district = districtKey ? String(row[districtKey] || '').trim() : '';
         const godown = godownKey ? String(row[godownKey] || '').trim() : '';
+        const sourceGodown = sourceGodownKey ? String(row[sourceGodownKey] || '').trim() : '';
+        const fpsName = fpsNameKey ? String(row[fpsNameKey] || '').trim() : '';
+        const tpNumber = tpNumberKey ? String(row[tpNumberKey] || '').trim() : '';
+        const roNumber = roNumberKey ? String(row[roNumberKey] || '').trim() : '';
         const refNo = refNoKey ? String(row[refNoKey] || '').trim() : '';
         const startTripImage = startImgKey ? cleanImageUrl(String(row[startImgKey] || '')) : '';
+        const endTripPhoto = (isFirstMile && endTripImgKey) ? cleanImageUrl(String(row[endTripImgKey] || '')) : '';
         const epodImage = epodImgKey ? cleanImageUrl(String(row[epodImgKey] || '')) : '';
 
         let tripDate = '';
@@ -1178,17 +1238,23 @@ self.onmessage = async (e) => {
         }
 
         // Only skip if row is entirely empty
-        if (!vehicle && !district && !godown && !refNo && !startTripImage && !epodImage) {
+        if (!vehicle && !district && !godown && !refNo && !startTripImage && !endTripPhoto && !epodImage) {
           continue;
         }
 
         processed.push({
-          id: `${vehicle || 'V'}_${refNo || tripDate || i}_${i + 1}`,
+          id: `${detectedMileType}_${vehicle || 'V'}_${refNo || tripDate || i}_${i + 1}`,
+          mileType: detectedMileType,
           district: district || 'N/A',
           godown: godown || 'N/A',
+          sourceGodown: sourceGodown || '',
+          fpsName: fpsName || '',
+          tpNumber: tpNumber || '',
+          roNumber: roNumber || '',
           vehicle: vehicle || 'N/A',
           refNo: refNo || 'N/A',
           startTripImage: startTripImage || '',
+          endTripPhoto: endTripPhoto || '',
           epodImage: epodImage || '',
           tripDate: tripDate || 'N/A'
         });
@@ -1209,6 +1275,7 @@ self.onmessage = async (e) => {
       self.postMessage({
         type: 'success',
         data: processed,
+        mileType: detectedMileType,
         filters: {
           uniqueDistricts: Array.from(uniqueDistricts).sort(),
           uniqueTpDates: Array.from(uniqueTpDates).sort()

@@ -246,7 +246,8 @@ const DEFAULT_EPOD_PHOTO_ANALYSIS_CONFIG = [
   { id: 'district', label: 'District Name', visible: true },
   { id: 'godown', label: 'Godown Name', visible: true },
   { id: 'startTripImage', label: 'Start Trip Image', visible: true },
-  { id: 'epodImage', label: 'End Trip Image - EPOD', visible: true }
+  { id: 'endTripPhoto', label: 'End Trip Photo', visible: true },
+  { id: 'epodImage', label: 'EPOD Image / Photo', visible: true }
 ];
 
 const DEFAULT_LOGIN_ACTIVITY_CONFIG = [
@@ -815,7 +816,13 @@ function App() {
   }, []);
   const [reportData, setReportData] = useState({});
   const [reportFilters, setReportFilters] = useState({});
-  const rawData = reportData[activeReport] || [];
+  const [epodPhotoTab, setEpodPhotoTab] = useState('first-mile');
+  const epodPhotoDataKey = epodPhotoTab === 'first-mile' ? 'epod-photo-first-mile' : 'epod-photo-last-mile';
+  const rawData = useMemo(() => (
+    activeReport === 'epod-photo-analysis'
+      ? (reportData[epodPhotoDataKey] || [])
+      : (reportData[activeReport] || [])
+  ), [activeReport, epodPhotoDataKey, reportData]);
   const [filterStatus, setFilterStatus] = useState('All');
   const [isDragging, setIsDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -1045,7 +1052,7 @@ function App() {
     } else if (reportKey === 'last-mile-commodity') {
       return "Last Mile Commodity Wise Report";
     } else if (reportKey === 'epod-photo-analysis') {
-      return "EPOD Photo Analysis";
+      return tab === 'first-mile' ? "First Mile (RO4) - EPOD Photo Analysis" : "Last Mile - EPOD Photo Analysis";
     } else if (reportKey === 'login-activity') {
       return "District Login Activity & Portal Compliance Report";
     } else if (reportKey === 'lm-alerts') {
@@ -1080,6 +1087,9 @@ function App() {
     if (activeReport === 'first-mile-vehicle-registered') {
       return `custom_report_title_${activeReport}_${fmVehicleTab}`;
     }
+    if (activeReport === 'epod-photo-analysis') {
+      return `custom_report_title_${activeReport}_${epodPhotoTab}`;
+    }
     return `custom_report_title_${activeReport}`;
   };
 
@@ -1097,7 +1107,7 @@ function App() {
 
 
     localStorage.removeItem(titleKey);
-    const currentTab = activeReport === 'last-mile-epod' ? lastMileEpodTab : (activeReport === 'lifting-report' ? liftingTab : (activeReport === 'first-mile-vehicle-registered' ? fmVehicleTab : firstMileTab));
+    const currentTab = activeReport === 'last-mile-epod' ? lastMileEpodTab : (activeReport === 'lifting-report' ? liftingTab : (activeReport === 'first-mile-vehicle-registered' ? fmVehicleTab : (activeReport === 'epod-photo-analysis' ? epodPhotoTab : firstMileTab)));
     const def = getDefaultReportTitle(activeReport, currentTab, rawData, tpDateFilter);
     setReportTitle(def);
     showToast('Title reset to default template.', 'info');
@@ -1112,7 +1122,7 @@ function App() {
 
 
     const savedCustomTitle = localStorage.getItem(customTitleKey);
-    const currentTab = activeReport === 'last-mile-epod' ? lastMileEpodTab : (activeReport === 'lifting-report' ? liftingTab : (activeReport === 'first-mile-vehicle-registered' ? fmVehicleTab : firstMileTab));
+    const currentTab = activeReport === 'last-mile-epod' ? lastMileEpodTab : (activeReport === 'lifting-report' ? liftingTab : (activeReport === 'first-mile-vehicle-registered' ? fmVehicleTab : (activeReport === 'epod-photo-analysis' ? epodPhotoTab : firstMileTab)));
     if (savedCustomTitle && savedCustomTitle.trim()) {
       setReportTitle(savedCustomTitle);
     } else {
@@ -1210,7 +1220,7 @@ function App() {
     } else {
       setColumnConfig([...defaultConf]);
     }
-  }, [activeReport, firstMileTab, lastMileEpodTab, liftingTab, fmVehicleTab]);
+  }, [activeReport, firstMileTab, lastMileEpodTab, liftingTab, fmVehicleTab, epodPhotoTab]);
 
   const saveConfig = (newConfig) => {
     setColumnConfig(newConfig);
@@ -1360,18 +1370,44 @@ function App() {
         if (e.data.type === 'error' || e.data.error) {
           showToast(e.data.message || 'Error Processing File', 'error', 5000);
           if (fileInputRef.current) fileInputRef.current.value = '';
-          setReportData(prev => ({ ...prev, [activeReport]: [] }));
+          const targetKey = activeReport === 'epod-photo-analysis' ? epodPhotoDataKey : activeReport;
+          setReportData(prev => ({ ...prev, [targetKey]: [] }));
         } else if (e.data.type === 'success' || !e.data.error) {
           if (e.data.data.length === 0) {
             showToast('No valid data found for this report type. Please check your Excel file.', 'error', 5000);
             if (fileInputRef.current) fileInputRef.current.value = '';
-            setReportData(prev => ({ ...prev, [activeReport]: [] }));
+            const targetKey = activeReport === 'epod-photo-analysis' ? epodPhotoDataKey : activeReport;
+            setReportData(prev => ({ ...prev, [targetKey]: [] }));
           } else {
             if (e.data.filters) {
               setReportFilters(prev => ({ ...prev, [activeReport]: e.data.filters }));
             }
-            setReportData(prev => ({ ...prev, [activeReport]: e.data.data }));
-            showToast('Data Uploaded Successfully!', 'success', 3000);
+            if (activeReport === 'epod-photo-analysis') {
+              const detectedMode = e.data.mileType === 'first-mile' ? 'first-mile' : 'last-mile';
+              const targetKey = detectedMode === 'first-mile' ? 'epod-photo-first-mile' : 'epod-photo-last-mile';
+              setReportData(prev => ({ ...prev, [targetKey]: e.data.data }));
+              if (detectedMode !== epodPhotoTab) {
+                setEpodPhotoTab(detectedMode);
+                showToast(
+                  detectedMode === 'first-mile'
+                    ? 'First Mile (RO4 - 3 Photos) raw data detected & loaded!'
+                    : 'Last Mile (2 Photos) raw data detected & loaded!',
+                  'success',
+                  3500
+                );
+              } else {
+                showToast(
+                  detectedMode === 'first-mile'
+                    ? 'First Mile (RO4 - 3 Photos) Data Uploaded Successfully!'
+                    : 'Last Mile (2 Photos) Data Uploaded Successfully!',
+                  'success',
+                  3000
+                );
+              }
+            } else {
+              setReportData(prev => ({ ...prev, [activeReport]: e.data.data }));
+              showToast('Data Uploaded Successfully!', 'success', 3000);
+            }
           }
         }
         worker.terminate();
@@ -1381,7 +1417,8 @@ function App() {
         setIsLoading(false);
         showToast('File format not supported or file is too large.', 'error', 5000);
         if (fileInputRef.current) fileInputRef.current.value = '';
-        setReportData(prev => ({ ...prev, [activeReport]: [] }));
+        const targetKey = activeReport === 'epod-photo-analysis' ? epodPhotoDataKey : activeReport;
+        setReportData(prev => ({ ...prev, [targetKey]: [] }));
         worker.terminate();
       };
 
@@ -1407,7 +1444,7 @@ function App() {
         }
       } catch(e) {}
 
-      worker.postMessage({ data: arrayBuffer, activeReport, etaApiKey, etaVehicleType, weighbridgeVendors, customAttributes: customAttrs }, [arrayBuffer]);
+      worker.postMessage({ data: arrayBuffer, activeReport, etaApiKey, etaVehicleType, weighbridgeVendors, customAttributes: customAttrs, epodPhotoMode: epodPhotoTab }, [arrayBuffer]);
     };
     reader.readAsArrayBuffer(file);
   };
@@ -1612,7 +1649,7 @@ function App() {
     try {
       await saveHistoryReport({
         title: reportTitle,
-        type: activeReport,
+        type: activeReport === 'epod-photo-analysis' ? epodPhotoDataKey : activeReport,
         rawData: rawData
       });
       showToast('Report saved to History successfully!', 'success', 3000);
@@ -1648,9 +1685,25 @@ function App() {
     setTpDateFilter(null);
     setLrFilterMode('all');
     setLrNumberFilter(null);
-    setActiveReport(report.type);
-    setReportTitle(report.title);
-    setReportData(prev => ({ ...prev, [report.type]: report.rawData }));
+    if (report.type === 'epod-photo-first-mile' || report.type === 'epod-photo-last-mile') {
+      const mode = report.type === 'epod-photo-first-mile' ? 'first-mile' : 'last-mile';
+      setActiveReport('epod-photo-analysis');
+      setEpodPhotoTab(mode);
+      setReportTitle(report.title);
+      setReportData(prev => ({ ...prev, [report.type]: report.rawData }));
+    } else if (report.type === 'epod-photo-analysis') {
+      const firstRow = (report.rawData && report.rawData[0]) || {};
+      const mode = (firstRow.mileType === 'first-mile' || firstRow.endTripPhoto) ? 'first-mile' : 'last-mile';
+      const targetKey = mode === 'first-mile' ? 'epod-photo-first-mile' : 'epod-photo-last-mile';
+      setActiveReport('epod-photo-analysis');
+      setEpodPhotoTab(mode);
+      setReportTitle(report.title);
+      setReportData(prev => ({ ...prev, [targetKey]: report.rawData }));
+    } else {
+      setActiveReport(report.type);
+      setReportTitle(report.title);
+      setReportData(prev => ({ ...prev, [report.type]: report.rawData }));
+    }
   };
 
 
@@ -2225,7 +2278,8 @@ function App() {
     setLiftingTab('summary');
     setFmVehicleTab('summary');
     setFmVehicleStatusFilter('all');
-    setReportData(prev => ({ ...prev, [activeReport]: [] }));
+    const clearKey = activeReport === 'epod-photo-analysis' ? epodPhotoDataKey : activeReport;
+    setReportData(prev => ({ ...prev, [clearKey]: [] }));
     setDcMonthFilter(null);
     setDcDateFilter(null);
     setEpodStatusFilter(null);
@@ -5378,6 +5432,108 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               )}
             </div>
 
+            {activeReport === 'epod-photo-analysis' && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap',
+                marginBottom: '18px',
+                padding: '6px',
+                borderRadius: '12px',
+                backgroundColor: 'var(--bg-panel)',
+                border: '1px solid var(--border-color)'
+              }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEpodPhotoTab('first-mile');
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  style={{
+                    flex: '1 1 240px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    padding: '10px 16px',
+                    borderRadius: '8px',
+                    border: epodPhotoTab === 'first-mile' ? '1.5px solid var(--accent-primary, #6366f1)' : '1px solid transparent',
+                    background: epodPhotoTab === 'first-mile' ? 'rgba(99, 102, 241, 0.12)' : 'transparent',
+                    color: epodPhotoTab === 'first-mile' ? 'var(--text-main)' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.92rem', fontWeight: '700', color: epodPhotoTab === 'first-mile' ? 'var(--accent-primary, #6366f1)' : 'var(--text-main)' }}>
+                      First Mile (RO4 — 3 Photos)
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      start_trip_photo • end_trip_photo • Godown Manager EPOD
+                    </div>
+                  </div>
+                  <span style={{
+                    fontSize: '0.75rem',
+                    fontWeight: '700',
+                    padding: '3px 9px',
+                    borderRadius: '999px',
+                    background: (reportData['epod-photo-first-mile']?.length || 0) > 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(148, 163, 184, 0.15)',
+                    color: (reportData['epod-photo-first-mile']?.length || 0) > 0 ? '#10b981' : 'var(--text-muted)'
+                  }}>
+                    {(reportData['epod-photo-first-mile']?.length || 0) > 0
+                      ? `${reportData['epod-photo-first-mile'].length.toLocaleString()} Trips`
+                      : 'No Data'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEpodPhotoTab('last-mile');
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  style={{
+                    flex: '1 1 240px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    padding: '10px 16px',
+                    borderRadius: '8px',
+                    border: epodPhotoTab === 'last-mile' ? '1.5px solid var(--accent-primary, #6366f1)' : '1px solid transparent',
+                    background: epodPhotoTab === 'last-mile' ? 'rgba(99, 102, 241, 0.12)' : 'transparent',
+                    color: epodPhotoTab === 'last-mile' ? 'var(--text-main)' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.92rem', fontWeight: '700', color: epodPhotoTab === 'last-mile' ? 'var(--accent-primary, #6366f1)' : 'var(--text-main)' }}>
+                      Last Mile (2 Photos)
+                    </div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      Start Trip Image • EPOD Image
+                    </div>
+                  </div>
+                  <span style={{
+                    fontSize: '0.75rem',
+                    fontWeight: '700',
+                    padding: '3px 9px',
+                    borderRadius: '999px',
+                    background: (reportData['epod-photo-last-mile']?.length || 0) > 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(148, 163, 184, 0.15)',
+                    color: (reportData['epod-photo-last-mile']?.length || 0) > 0 ? '#10b981' : 'var(--text-muted)'
+                  }}>
+                    {(reportData['epod-photo-last-mile']?.length || 0) > 0
+                      ? `${reportData['epod-photo-last-mile'].length.toLocaleString()} Trips`
+                      : 'No Data'}
+                  </span>
+                </button>
+              </div>
+            )}
+
             {isLoading && (
               <div style={{ textAlign: 'center', marginTop: '3rem', marginBottom: '3rem', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <div className="c-wrap">
@@ -5637,14 +5793,22 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                     ? 'Upload Login Activity Dump'
                     : activeReport === 'lm-alerts'
                       ? 'Upload LM Alerts Dump'
-                      : 'Upload Raw Data'}
+                      : activeReport === 'epod-photo-analysis'
+                        ? (epodPhotoTab === 'first-mile'
+                            ? 'Upload First Mile (RO4) Raw Data'
+                            : 'Upload Last Mile Raw Data')
+                        : 'Upload Raw Data'}
                 </h3>
                 <p className="upload-subtitle">
                   {activeReport === 'login-activity'
                     ? 'Drag and drop your user_activity_report (.csv, .xlsx, .xls) dump here or click to browse'
                     : activeReport === 'lm-alerts'
                       ? 'Drag and drop your LM Alerts Report (.csv, .xlsx, .xls) dump here or click to browse'
-                      : 'Drag and drop your Excel file here or click to browse'}
+                      : activeReport === 'epod-photo-analysis'
+                        ? (epodPhotoTab === 'first-mile'
+                            ? 'Drag and drop First Mile RO4 (.csv, .xlsx, .xls) — shows 3 photos: start_trip_photo, end_trip_photo & Godown Manager EPOD'
+                            : 'Drag and drop Last Mile (.csv, .xlsx, .xls) — shows 2 photos: Start Trip Image & EPOD Image')
+                        : 'Drag and drop your Excel file here or click to browse'}
                 </p>
               </div>
             )}
@@ -6188,7 +6352,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                 ) : activeReport === 'gps-analysis' ? (
                   <GpsAnalysisDashboard data={rawData} />
                 ) : activeReport === 'epod-photo-analysis' ? (
-                  <EpodPhotoAnalysisDashboard data={displayData} rawData={rawData} />
+                  <EpodPhotoAnalysisDashboard data={displayData} rawData={rawData} mileType={epodPhotoTab} />
                 ) : activeReport === 'first-mile-vehicle-registered' ? (
                   <FirstMileVehicleRegistered
                     records={displayData}

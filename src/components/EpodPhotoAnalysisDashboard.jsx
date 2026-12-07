@@ -269,11 +269,11 @@ const getBase64ImageFromUrl = async (imageUrl) => {
   return null;
 };
 
-export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
+export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [districtFilter, setDistrictFilter] = useState('All');
   const [godownFilter, setGodownFilter] = useState('All');
-  // Filters: All, Both Present, Missing Any, Missing Start, Missing EPOD, Selected Only
+  // Filters: All, Both Present, Missing Any, Missing Start, Missing End Trip, Missing EPOD, Selected Only
   const [statusFilter, setStatusFilter] = useState('All'); 
   const [selectedIds, setSelectedIds] = useState(new Set());
   
@@ -296,24 +296,113 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(48); // 24, 48, 96, 200
 
+  const resolvedMileType = useMemo(() => {
+    if (mileType === 'first-mile' || mileType === 'last-mile') return mileType;
+    const rawList = data || rawData || [];
+    const first = rawList[0] || {};
+    if (first.mileType === 'first-mile' || first.endTripPhoto || first['start_trip_photo'] || first['end_trip_photo'] || first['Photo']) {
+      return 'first-mile';
+    }
+    return 'last-mile';
+  }, [mileType, data, rawData]);
+
+  const isFirstMile = resolvedMileType === 'first-mile';
+
+  const photoSlots = useMemo(() => {
+    if (isFirstMile) {
+      return [
+        {
+          key: 'startTripImage',
+          hasKey: 'hasStart',
+          label: 'start_trip_photo',
+          title: 'Start Trip Photo (start_trip_photo)',
+          shortLabel: 'Start Photo',
+          missingText: 'start_trip_photo missing',
+          pdfMissingText: 'start_trip_photo was not uploaded'
+        },
+        {
+          key: 'endTripPhoto',
+          hasKey: 'hasEndTrip',
+          label: 'end_trip_photo',
+          title: 'End Trip Photo (end_trip_photo)',
+          shortLabel: 'End Trip Photo',
+          missingText: 'end_trip_photo missing',
+          pdfMissingText: 'end_trip_photo was not uploaded'
+        },
+        {
+          key: 'epodImage',
+          hasKey: 'hasEpod',
+          label: 'Godown Manager EPOD',
+          title: 'Godown Manager EPOD',
+          shortLabel: 'Godown Manager EPOD',
+          missingText: 'Godown Manager EPOD missing',
+          pdfMissingText: 'Godown Manager EPOD photo was not uploaded'
+        }
+      ];
+    }
+    return [
+      {
+        key: 'startTripImage',
+        hasKey: 'hasStart',
+        label: 'Start Trip Image',
+        title: 'Start Trip Image',
+        shortLabel: 'Start Image',
+        missingText: 'Start Trip Image missing',
+        pdfMissingText: 'Start Trip Image was not uploaded'
+      },
+      {
+        key: 'epodImage',
+        hasKey: 'hasEpod',
+        label: 'EPOD Image',
+        title: 'EPOD Image',
+        shortLabel: 'EPOD Image',
+        missingText: 'EPOD Image missing',
+        pdfMissingText: 'EPOD Image was not uploaded'
+      }
+    ];
+  }, [isFirstMile]);
+
+  // Reset filters and selections when switching between First Mile and Last Mile
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setStatusFilter('All');
+    setDistrictFilter('All');
+    setGodownFilter('All');
+    setSearchTerm('');
+    setPreviewTrip(null);
+    setPreviewImage(null);
+    setCurrentPage(1);
+  }, [resolvedMileType]);
+
   // 1. Normalize items with an IMMUTABLE _uid so selection IDs match 100% across all pages/views
   const items = useMemo(() => {
     const rawList = data || rawData || [];
     return rawList.map((item, idx) => {
-      const vehicle = String(item.vehicle || item['Vehicle'] || item['Vehicle Number'] || item['Vehicle No'] || '').trim() || 'N/A';
-      const refNo = String(item.refNo || item['Reference Number'] || item['DC Number'] || item['DC No'] || item['Ref No'] || item['Delivery Challan Number'] || '').trim() || 'N/A';
+      const vehicle = String(item.vehicle || item['Vehicle Number User'] || item['Vehicle Number'] || item['Vehicle'] || item['Vehicle No'] || '').trim() || 'N/A';
+      const refNo = String(item.refNo || item['Reference Number'] || item['Delivery Challan Number'] || item['DC Number'] || item['DC No'] || item['Ref No'] || '').trim() || 'N/A';
       const district = String(item.district || item['District'] || item['District Name'] || item['TP District'] || '').trim() || 'N/A';
-      const godown = String(item.godown || item['Godown'] || item['Godown Name'] || item['GSCSCL Godown'] || item['Destination Godown'] || '').trim() || 'N/A';
-      const tripDate = String(item.tripDate || item['Date of Trip'] || item['Trip Date'] || item['TP date'] || item['Created At'] || '').trim() || 'N/A';
+      const godown = String(item.godown || (isFirstMile ? (item['Destination Godown'] || item['GSCSCL Godown']) : (item['GSCSCL Godown'] || item['Destination Godown'])) || item['Godown'] || item['Godown Name'] || '').trim() || 'N/A';
+      const tripDate = String(item.tripDate || (isFirstMile ? (item['TP date'] || item['TP Date']) : (item['DC Creation Date'] || item['Created At'])) || item['Date of Trip'] || item['Trip Date'] || '').trim() || 'N/A';
       
-      const startTripImage = cleanImageUrl(item.startTripImage || item['Start Trip Image'] || item['Start Trip Photo'] || item['Start Photo'] || item['start_trip_image'] || item['Start Image'] || '');
-      const epodImage = cleanImageUrl(item.epodImage || item['EPOD Image'] || item['Delivered Photo'] || item['Delivered Image'] || item['End Trip Image'] || item['End Trip Image - EPOD'] || item['epod_image'] || item['EPOD Photo'] || '');
+      const startTripImage = cleanImageUrl(
+        item.startTripImage || item['start_trip_photo'] || item['Start Trip Image'] || item['Start Trip Photo'] || item['Start Photo'] || item['start_trip_image'] || item['Start Image'] || ''
+      );
+      const endTripPhoto = isFirstMile
+        ? cleanImageUrl(item.endTripPhoto || item['end_trip_photo'] || item['End Trip Photo'] || item['end_trip_image'] || item['End Trip Image'] || '')
+        : '';
+      const epodImage = isFirstMile
+        ? cleanImageUrl(item.epodImage || item['Photo'] || item['photo'] || item['EPOD Photo'] || item['EPOD Image'] || item['epod_image'] || '')
+        : cleanImageUrl(item.epodImage || item['EPOD Image'] || item['Delivered Photo'] || item['Delivered Image'] || item['epod_image'] || item['EPOD Photo'] || '');
       
       const hasStart = Boolean(startTripImage && startTripImage.length > 10);
+      const hasEndTrip = isFirstMile ? Boolean(endTripPhoto && endTripPhoto.length > 10) : false;
       const hasEpod = Boolean(epodImage && epodImage.length > 10);
 
+      const allPresent = isFirstMile ? (hasStart && hasEndTrip && hasEpod) : (hasStart && hasEpod);
+      const anyMissing = !allPresent;
+
       // Deterministic, immutable unique identifier
-      const uid = item.id ? String(item.id) : `trip_${idx + 1}_${vehicle}_${refNo}`;
+      const uid = item.id ? String(item.id) : `trip_${resolvedMileType}_${idx + 1}_${vehicle}_${refNo}`;
 
       return {
         ...item,
@@ -324,12 +413,16 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
         godown,
         tripDate,
         startTripImage,
+        endTripPhoto,
         epodImage,
         hasStart,
-        hasEpod
+        hasEndTrip,
+        hasEpod,
+        allPresent,
+        anyMissing
       };
     });
-  }, [data, rawData]);
+  }, [data, rawData, isFirstMile, resolvedMileType]);
 
   // Reset page when filters change
   useEffect(() => {
@@ -377,23 +470,25 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
 
   // Overall Statistics (Single-pass computation)
   const stats = useMemo(() => {
-    let total = items.length;
+    const total = items.length;
     let bothPresent = 0;
     let missingStart = 0;
+    let missingEndTrip = 0;
     let missingEpod = 0;
     let missingAny = 0;
 
     for (let i = 0; i < total; i++) {
       const r = items[i];
-      if (r.hasStart && r.hasEpod) bothPresent++;
+      if (r.allPresent) bothPresent++;
       if (!r.hasStart) missingStart++;
+      if (isFirstMile && !r.hasEndTrip) missingEndTrip++;
       if (!r.hasEpod) missingEpod++;
-      if (!r.hasStart || !r.hasEpod) missingAny++;
+      if (r.anyMissing) missingAny++;
     }
 
     const verifiedPercent = total > 0 ? Math.round((bothPresent / total) * 100) : 0;
-    return { total, bothPresent, missingStart, missingEpod, missingAny, verifiedPercent };
-  }, [items]);
+    return { total, bothPresent, missingStart, missingEndTrip, missingEpod, missingAny, verifiedPercent };
+  }, [items, isFirstMile]);
 
   // Filtered items (Optimized single-pass)
   const filteredItems = useMemo(() => {
@@ -426,15 +521,16 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
       if (hasGodown && item.godown !== godownFilter) return false;
 
       // Status
-      if (statusFilter === 'Both Present' && (!item.hasStart || !item.hasEpod)) return false;
-      if (statusFilter === 'Missing Any' && (item.hasStart && item.hasEpod)) return false;
+      if (statusFilter === 'Both Present' && !item.allPresent) return false;
+      if (statusFilter === 'Missing Any' && !item.anyMissing) return false;
       if (statusFilter === 'Missing Start' && item.hasStart) return false;
+      if (statusFilter === 'Missing End Trip' && (!isFirstMile || item.hasEndTrip)) return false;
       if (statusFilter === 'Missing EPOD' && item.hasEpod) return false;
       if (statusFilter === 'Selected Only' && !selectedIds.has(item._uid)) return false;
 
       return true;
     });
-  }, [items, searchTerm, districtFilter, godownFilter, statusFilter, selectedIds]);
+  }, [items, searchTerm, districtFilter, godownFilter, statusFilter, selectedIds, isFirstMile]);
 
   // Paginated items for 60fps DOM rendering
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
@@ -483,7 +579,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
     let count = 0;
     for (let i = 0; i < len; i++) {
       const item = items[i];
-      if (!item.hasStart || !item.hasEpod) {
+      if (item.anyMissing) {
         next.add(item._uid);
         count++;
       }
@@ -515,6 +611,17 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
     setTimeout(() => setCopiedText(''), 2500);
   };
 
+  const getMissingBadgeLabel = (item) => {
+    const missing = photoSlots.filter(s => !item[s.hasKey]);
+    if (missing.length === photoSlots.length) {
+      return isFirstMile ? 'Missing All 3' : 'Missing Both';
+    }
+    if (missing.length === 1) {
+      return `Missing ${missing[0].shortLabel}`;
+    }
+    return `Missing ${missing.length}/${photoSlots.length}`;
+  };
+
   // Export to Excel
   const handleExportExcel = () => {
     const exportTargets = selectedIds.size > 0 
@@ -526,28 +633,34 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
       return;
     }
 
-    const rows = exportTargets.map((r, i) => ({
-      'Sr. No.': i + 1,
-      'Vehicle Number': r.vehicle,
-      'DC No / Reference Number': r.refNo,
-      'District Name': r.district,
-      'Godown Name': r.godown,
-      'Trip Date': r.tripDate,
-      'Start Photo Status': r.hasStart ? 'Available' : 'Missing',
-      'EPOD Photo Status': r.hasEpod ? 'Available' : 'Missing',
-      'Start Trip Image Link': r.startTripImage,
-      'EPOD Image Link': r.epodImage
-    }));
+    const rows = exportTargets.map((r, i) => {
+      const base = {
+        'Sr. No.': i + 1,
+        'Vehicle Number': r.vehicle,
+        [isFirstMile ? 'Reference Number' : 'DC No / Reference Number']: r.refNo,
+        'District Name': r.district,
+        [isFirstMile ? 'Destination Godown' : 'Godown Name']: r.godown,
+        'Trip Date': r.tripDate
+      };
+      photoSlots.forEach(slot => {
+        base[`${slot.label} Status`] = r[slot.hasKey] ? 'Available' : 'Missing';
+      });
+      photoSlots.forEach(slot => {
+        base[`${slot.label} Link`] = r[slot.key] || '';
+      });
+      return base;
+    });
 
     const ws = XLSX.utils.json_to_sheet(rows);
     ws['!cols'] = [
       { wch: 8 }, { wch: 18 }, { wch: 25 }, { wch: 20 }, { wch: 25 }, { wch: 15 },
-      { wch: 18 }, { wch: 18 }, { wch: 45 }, { wch: 45 }
+      ...photoSlots.map(() => ({ wch: 20 })),
+      ...photoSlots.map(() => ({ wch: 45 }))
     ];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "EPOD Photos");
+    XLSX.utils.book_append_sheet(wb, ws, isFirstMile ? "First Mile Photos" : "Last Mile Photos");
 
-    // Dynamic filename: District Name - [DISTRICT] - Date - [DD-MM-YYYY].xlsx
+    // Dynamic filename
     const today = new Date();
     const day = String(today.getDate()).padStart(2, '0');
     const month = String(today.getMonth() + 1).padStart(2, '0');
@@ -557,10 +670,11 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
     const targetDistricts = Array.from(new Set(exportTargets.map(t => t.district).filter(Boolean)));
     const selectedDist = (districtFilter && districtFilter !== 'All') ? districtFilter : (targetDistricts.length === 1 ? targetDistricts[0] : '');
     const safeDistrict = selectedDist ? selectedDist.replace(/[/\\?%*:|"<>]/g, '_').trim() : '';
+    const milePrefix = isFirstMile ? 'First Mile (RO4)' : 'Last Mile';
 
     const excelFileName = safeDistrict 
-      ? `District Name - ${safeDistrict.toUpperCase()} - Date - ${formattedDate}.xlsx`
-      : `District Name - ALL - Date - ${formattedDate}.xlsx`;
+      ? `${milePrefix} - District Name - ${safeDistrict.toUpperCase()} - Date - ${formattedDate}.xlsx`
+      : `${milePrefix} - District Name - ALL - Date - ${formattedDate}.xlsx`;
 
     XLSX.writeFile(wb, excelFileName);
   };
@@ -620,17 +734,15 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
         doc.text(companyTitle, pageWidth / 2, 10.5, { align: 'center' });
 
         // Trip Info Box (2x2 table)
-        // Row 1: Vehicle Number | DC No / Reference Number
-        // Row 2: District Name | Godown Name
         const tableStartY = 19;
         const tableData = [
           [
             { content: `Vehicle Number:\n${item.vehicle || 'N/A'}`, styles: { fontStyle: 'bold', halign: 'center', fontSize: 10, cellPadding: isLandscape ? 2 : 3 } },
-            { content: `DC No / Reference Number:\n${item.refNo || 'N/A'}`, styles: { fontStyle: 'bold', halign: 'center', fontSize: 10, cellPadding: isLandscape ? 2 : 3 } }
+            { content: `${isFirstMile ? 'Reference Number' : 'DC No / Reference Number'}:\n${item.refNo || 'N/A'}`, styles: { fontStyle: 'bold', halign: 'center', fontSize: 10, cellPadding: isLandscape ? 2 : 3 } }
           ],
           [
             { content: `District Name:\n${item.district || 'N/A'}`, styles: { halign: 'center', fontSize: 9, cellPadding: isLandscape ? 2 : 3 } },
-            { content: `Godown Name:\n${item.godown || 'N/A'}`, styles: { halign: 'center', fontSize: 9, cellPadding: isLandscape ? 2 : 3 } }
+            { content: `${isFirstMile ? 'Destination Godown' : 'Godown Name'}:\n${item.godown || 'N/A'}`, styles: { halign: 'center', fontSize: 9, cellPadding: isLandscape ? 2 : 3 } }
           ]
         ];
 
@@ -652,74 +764,52 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
         });
 
         const imagesStartY = doc.lastAutoTable.finalY + (isLandscape ? 6 : 8);
-        const colWidth = (pageWidth - 36) / 2;
-        const imgBoxHeight = isLandscape ? 130 : 172;
+        const slotCount = photoSlots.length;
+        const gapMm = slotCount === 3 ? 5 : 8;
+        const colWidth = (pageWidth - 28 - gapMm * (slotCount - 1)) / slotCount;
+        const imgBoxHeight = slotCount === 3
+          ? (isLandscape ? 128 : 145)
+          : (isLandscape ? 130 : 172);
 
         // Fetch & Draw Images with multi-strategy loader
-        const [startImgBase64, epodImgBase64] = await Promise.all([
-          item.hasStart ? getBase64ImageFromUrl(item.startTripImage) : Promise.resolve(null),
-          item.hasEpod ? getBase64ImageFromUrl(item.epodImage) : Promise.resolve(null)
-        ]);
+        const slotBase64s = await Promise.all(
+          photoSlots.map(slot =>
+            item[slot.hasKey] ? getBase64ImageFromUrl(item[slot.key]) : Promise.resolve(null)
+          )
+        );
 
-        // Left Column: Start Trip Image
-        const leftX = 14;
-        doc.setDrawColor(200, 200, 200);
-        doc.setFillColor(250, 250, 250);
-        doc.roundedRect(leftX, imagesStartY, colWidth, imgBoxHeight, 2, 2, 'FD');
+        photoSlots.forEach((slot, sIdx) => {
+          const boxX = 14 + sIdx * (colWidth + gapMm);
+          const imgBase64 = slotBase64s[sIdx];
 
-        if (startImgBase64) {
-          try {
-            doc.addImage(startImgBase64, 'JPEG', leftX + 2, imagesStartY + 2, colWidth - 4, imgBoxHeight - 4, undefined, 'FAST');
-          } catch (err) {
-            doc.setFontSize(9);
-            doc.setTextColor(220, 38, 38);
-            doc.text("Image Render Failed", leftX + colWidth / 2, imagesStartY + imgBoxHeight / 2, { align: 'center' });
+          doc.setDrawColor(200, 200, 200);
+          doc.setFillColor(250, 250, 250);
+          doc.roundedRect(boxX, imagesStartY, colWidth, imgBoxHeight, 2, 2, 'FD');
+
+          if (imgBase64) {
+            try {
+              doc.addImage(imgBase64, 'JPEG', boxX + 2, imagesStartY + 2, colWidth - 4, imgBoxHeight - 4, undefined, 'FAST');
+            } catch (err) {
+              doc.setFontSize(slotCount === 3 ? 8 : 9);
+              doc.setTextColor(220, 38, 38);
+              doc.text("Image Render Failed", boxX + colWidth / 2, imagesStartY + imgBoxHeight / 2, { align: 'center' });
+            }
+          } else {
+            doc.setFontSize(slotCount === 3 ? 8.5 : 10);
+            doc.setTextColor(150, 150, 150);
+            doc.setFont("helvetica", "bold");
+            doc.text("NO PHOTO AVAILABLE", boxX + colWidth / 2, imagesStartY + imgBoxHeight / 2 - 4, { align: 'center' });
+            doc.setFontSize(slotCount === 3 ? 7 : 8);
+            doc.setFont("helvetica", "normal");
+            doc.text(slot.pdfMissingText, boxX + colWidth / 2, imagesStartY + imgBoxHeight / 2 + 4, { align: 'center', maxWidth: colWidth - 6 });
           }
-        } else {
-          doc.setFontSize(10);
-          doc.setTextColor(150, 150, 150);
+
+          // Caption Below Image
+          doc.setFontSize(slotCount === 3 ? 9.5 : 10);
           doc.setFont("helvetica", "bold");
-          doc.text("NO PHOTO AVAILABLE", leftX + colWidth / 2, imagesStartY + imgBoxHeight / 2 - 4, { align: 'center' });
-          doc.setFontSize(8);
-          doc.setFont("helvetica", "normal");
-          doc.text("Start trip photo was not uploaded", leftX + colWidth / 2, imagesStartY + imgBoxHeight / 2 + 4, { align: 'center' });
-        }
-
-        // Caption Below Start Image
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(30, 41, 59);
-        doc.text("Start Trip Image", leftX + colWidth / 2, imagesStartY + imgBoxHeight + 6, { align: 'center' });
-
-        // Right Column: EPOD Image
-        const rightX = 14 + colWidth + 8;
-        doc.setDrawColor(200, 200, 200);
-        doc.setFillColor(250, 250, 250);
-        doc.roundedRect(rightX, imagesStartY, colWidth, imgBoxHeight, 2, 2, 'FD');
-
-        if (epodImgBase64) {
-          try {
-            doc.addImage(epodImgBase64, 'JPEG', rightX + 2, imagesStartY + 2, colWidth - 4, imgBoxHeight - 4, undefined, 'FAST');
-          } catch (err) {
-            doc.setFontSize(9);
-            doc.setTextColor(220, 38, 38);
-            doc.text("Image Render Failed", rightX + colWidth / 2, imagesStartY + imgBoxHeight / 2, { align: 'center' });
-          }
-        } else {
-          doc.setFontSize(10);
-          doc.setTextColor(150, 150, 150);
-          doc.setFont("helvetica", "bold");
-          doc.text("NO PHOTO AVAILABLE", rightX + colWidth / 2, imagesStartY + imgBoxHeight / 2 - 4, { align: 'center' });
-          doc.setFontSize(8);
-          doc.setFont("helvetica", "normal");
-          doc.text("Delivered EPOD photo was not uploaded", rightX + colWidth / 2, imagesStartY + imgBoxHeight / 2 + 4, { align: 'center' });
-        }
-
-        // Caption Below EPOD Image
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(30, 41, 59);
-        doc.text("End Trip Image - EPOD", rightX + colWidth / 2, imagesStartY + imgBoxHeight + 6, { align: 'center' });
+          doc.setTextColor(30, 41, 59);
+          doc.text(slot.label, boxX + colWidth / 2, imagesStartY + imgBoxHeight + 6, { align: 'center' });
+        });
 
         // Watermark
         doc.saveGraphicsState();
@@ -740,7 +830,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
         doc.text(`Page ${index + 1} of ${total}`, pageWidth - 14, pageHeight - 5, { align: 'right' });
       }
 
-      // Dynamic PDF filename: District Name - [DISTRICT] - Date - [DD-MM-YYYY].pdf
+      // Dynamic PDF filename
       const today = new Date();
       const day = String(today.getDate()).padStart(2, '0');
       const month = String(today.getMonth() + 1).padStart(2, '0');
@@ -750,10 +840,11 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
       const targetDistricts = Array.from(new Set(exportTargets.map(t => t.district).filter(Boolean)));
       const selectedDist = (districtFilter && districtFilter !== 'All') ? districtFilter : (targetDistricts.length === 1 ? targetDistricts[0] : '');
       const safeDistrict = selectedDist ? selectedDist.replace(/[/\\?%*:|"<>]/g, '_').trim() : '';
+      const milePrefix = isFirstMile ? 'First Mile (RO4)' : 'Last Mile';
 
       const pdfFileName = safeDistrict
-        ? `District Name - ${safeDistrict.toUpperCase()} - Date - ${formattedDate}.pdf`
-        : `District Name - ALL - Date - ${formattedDate}.pdf`;
+        ? `${milePrefix} - District Name - ${safeDistrict.toUpperCase()} - Date - ${formattedDate}.pdf`
+        : `${milePrefix} - District Name - ALL - Date - ${formattedDate}.pdf`;
 
       doc.save(pdfFileName);
     } catch (error) {
@@ -953,13 +1044,25 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
         marginBottom: '20px'
       }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <h2 style={{ fontSize: '1.45rem', fontWeight: '800', margin: 0, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
-              EPOD Photo Verification Hub
+              {isFirstMile ? 'First Mile (RO4) — EPOD Photo Verification Hub' : 'Last Mile — EPOD Photo Verification Hub'}
             </h2>
+            <span style={{
+              fontSize: '0.74rem',
+              fontWeight: '700',
+              padding: '3px 10px',
+              borderRadius: '999px',
+              background: 'rgba(99, 102, 241, 0.14)',
+              color: 'var(--accent-primary, #6366f1)'
+            }}>
+              {isFirstMile ? '3 Photos Mode' : '2 Photos Mode'}
+            </span>
           </div>
           <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-            Start Trip vehicle number plates, delivered EPOD acknowledgment photos & verification report
+            {isFirstMile
+              ? 'Verifying start_trip_photo, end_trip_photo & Godown Manager EPOD for First Mile (RO4) trips'
+              : 'Verifying Start Trip Image & EPOD Image for Last Mile trips'}
           </p>
         </div>
 
@@ -1017,7 +1120,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
       {/* Executive KPI Cards Grid */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
         gap: '14px',
         marginBottom: '20px'
       }}>
@@ -1051,7 +1154,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
           </div>
         </div>
 
-        {/* KPI 2: Both Present */}
+        {/* KPI 2: All Photos Present */}
         <div 
           onClick={() => setStatusFilter('Both Present')}
           style={{
@@ -1067,7 +1170,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Both Photos Present
+              {isFirstMile ? 'All 3 Photos Present' : 'Both Photos Present'}
             </span>
             <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(16, 185, 129, 0.12)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <CheckCircle2 size={16} />
@@ -1097,7 +1200,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Missing Start Photo
+              {isFirstMile ? 'Missing start_trip_photo' : 'Missing Start Trip Image'}
             </span>
             <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(245, 158, 11, 0.12)', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <AlertTriangle size={16} />
@@ -1111,7 +1214,39 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
           </div>
         </div>
 
-        {/* KPI 4: Missing EPOD */}
+        {/* KPI 3b (First Mile Only): Missing end_trip_photo */}
+        {isFirstMile && (
+          <div 
+            onClick={() => setStatusFilter('Missing End Trip')}
+            style={{
+              backgroundColor: 'var(--bg-panel)',
+              borderRadius: '12px',
+              padding: '16px 18px',
+              border: statusFilter === 'Missing End Trip' ? '2px solid #f97316' : '1px solid var(--border-color)',
+              borderTop: '4px solid #f97316',
+              boxShadow: statusFilter === 'Missing End Trip' ? '0 8px 20px rgba(249, 115, 22, 0.15)' : '0 2px 8px rgba(0,0,0,0.03)',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Missing end_trip_photo
+              </span>
+              <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(249, 115, 22, 0.12)', color: '#f97316', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <AlertTriangle size={16} />
+              </div>
+            </div>
+            <div style={{ fontSize: '1.75rem', fontWeight: '800', color: stats.missingEndTrip > 0 ? '#f97316' : 'var(--text-main)', letterSpacing: '-0.02em' }}>
+              {stats.missingEndTrip.toLocaleString()}
+            </div>
+            <div style={{ fontSize: '0.75rem', color: stats.missingEndTrip > 0 ? '#f97316' : 'var(--text-muted)', marginTop: '4px', fontWeight: '500' }}>
+              {stats.missingEndTrip > 0 ? 'Click to filter missing' : 'All end trip photos uploaded'}
+            </div>
+          </div>
+        )}
+
+        {/* KPI 4: Missing Photo / EPOD Image */}
         <div 
           onClick={() => setStatusFilter('Missing EPOD')}
           style={{
@@ -1127,7 +1262,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Missing EPOD Photo
+              {isFirstMile ? 'Missing Godown Manager EPOD' : 'Missing EPOD Image'}
             </span>
             <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Camera size={16} />
@@ -1137,7 +1272,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
             {stats.missingEpod.toLocaleString()}
           </div>
           <div style={{ fontSize: '0.75rem', color: stats.missingEpod > 0 ? '#ef4444' : 'var(--text-muted)', marginTop: '4px', fontWeight: '500' }}>
-            {stats.missingEpod > 0 ? 'Click to filter missing EPOD' : 'All delivered EPODs uploaded'}
+            {stats.missingEpod > 0 ? 'Click to filter missing' : 'All delivery photos uploaded'}
           </div>
         </div>
 
@@ -1187,7 +1322,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                 <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input
                   type="text"
-                  placeholder="Search vehicle, district, DC No..."
+                  placeholder="Search vehicle, district, ref no..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   style={{
@@ -1268,10 +1403,13 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                 }}
               >
                 <option value="All">All Statuses ({items.length})</option>
-                <option value="Both Present">Both Photos Present ({stats.bothPresent})</option>
+                <option value="Both Present">{isFirstMile ? 'All 3 Photos Present' : 'Both Photos Present'} ({stats.bothPresent})</option>
                 <option value="Missing Any">Missing Any Photo ({stats.missingAny})</option>
-                <option value="Missing Start">Missing Start Photo ({stats.missingStart})</option>
-                <option value="Missing EPOD">Missing EPOD Photo ({stats.missingEpod})</option>
+                <option value="Missing Start">{isFirstMile ? 'Missing start_trip_photo' : 'Missing Start Trip Image'} ({stats.missingStart})</option>
+                {isFirstMile && (
+                  <option value="Missing End Trip">Missing end_trip_photo ({stats.missingEndTrip})</option>
+                )}
+                <option value="Missing EPOD">{isFirstMile ? 'Missing Godown Manager EPOD' : 'Missing EPOD Image'} ({stats.missingEpod})</option>
                 <option value="Selected Only">Selected Only ({selectedIds.size})</option>
               </select>
 
@@ -1523,7 +1661,9 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
       {viewMode === 'grid' && filteredItems.length > 0 && (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(540px, 1fr))',
+          gridTemplateColumns: isFirstMile
+            ? 'repeat(auto-fill, minmax(min(100%, 720px), 1fr))'
+            : 'repeat(auto-fill, minmax(min(100%, 540px), 1fr))',
           gap: '20px'
         }}>
           {paginatedItems.map((item) => {
@@ -1572,7 +1712,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                   {/* Status Badges & Quick Action */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     {/* Photo Availability Status Badge */}
-                    {item.hasStart && item.hasEpod ? (
+                    {item.allPresent ? (
                       <span style={{
                         fontSize: '0.75rem',
                         padding: '3px 8px',
@@ -1584,7 +1724,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                         background: 'rgba(16, 185, 129, 0.12)',
                         color: '#10b981'
                       }}>
-                        <CheckCircle2 size={13} /> Complete
+                        <CheckCircle2 size={13} /> Complete ({photoSlots.length}/{photoSlots.length})
                       </span>
                     ) : (
                       <span style={{
@@ -1598,11 +1738,11 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                         background: 'rgba(239, 68, 68, 0.12)',
                         color: '#ef4444'
                       }}>
-                        <AlertTriangle size={13} /> {!item.hasStart && !item.hasEpod ? 'Missing Both' : !item.hasStart ? 'Missing Start' : 'Missing EPOD'}
+                        <AlertTriangle size={13} /> {getMissingBadgeLabel(item)}
                       </span>
                     )}
 
-                    {/* Dual Inspector Button */}
+                    {/* Multi-Photo Inspector Button */}
                     <button
                       onClick={() => setPreviewTrip(item)}
                       className="btn-secondary"
@@ -1647,7 +1787,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                   {/* DC No / Reference Number */}
                   <div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                      DC No / Reference Number
+                      {isFirstMile ? 'Reference Number' : 'DC No / Reference Number'}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
                       <span style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--text-main)', letterSpacing: '0.02em' }}>
@@ -1655,9 +1795,9 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                       </span>
                       {item.refNo && item.refNo !== 'N/A' && (
                         <button
-                          onClick={() => handleCopyText(item.refNo, 'DC No')}
+                          onClick={() => handleCopyText(item.refNo, isFirstMile ? 'Ref No' : 'DC No')}
                           style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '2px' }}
-                          title="Copy DC Number"
+                          title="Copy Reference Number"
                         >
                           <Copy size={13} />
                         </button>
@@ -1680,7 +1820,9 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Building2 size={14} style={{ color: '#f59e0b', flexShrink: 0 }} />
                     <div style={{ overflow: 'hidden' }}>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Godown Name</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>
+                        {isFirstMile ? 'Destination Godown' : 'Godown Name'}
+                      </div>
                       <div style={{ fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {item.godown || 'N/A'}
                       </div>
@@ -1688,139 +1830,81 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                   </div>
                 </div>
 
-                {/* Card Photos Comparison Area (2 Columns) */}
+                {/* Card Photos Comparison Area (3 Columns for First Mile, 2 Columns for Last Mile) */}
                 <div style={{
                   padding: '16px',
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: '14px',
+                  gridTemplateColumns: `repeat(${photoSlots.length}, minmax(0, 1fr))`,
+                  gap: isFirstMile ? '12px' : '14px',
                   backgroundColor: 'var(--bg-panel)'
                 }}>
-                  {/* Left Column: Start Trip Photo */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div
-                      onClick={() => item.hasStart && setPreviewImage({ url: item.startTripImage, title: 'Start Trip Image', vehicle: item.vehicle, dcNo: item.refNo })}
-                      style={{
-                        position: 'relative',
-                        height: imgHeightPx,
-                        borderRadius: '8px',
-                        overflow: 'hidden',
-                        border: '1px solid var(--border-color)',
-                        backgroundColor: 'rgba(0,0,0,0.02)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: item.hasStart ? 'pointer' : 'default'
-                      }}
-                    >
-                      {item.hasStart ? (
-                        <>
-                          <ResilientEpodImage
-                            src={item.startTripImage}
-                            alt="Start Trip"
-                            loading="lazy"
-                            style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#0f172a' }}
-                          />
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setPreviewImage({ url: item.startTripImage, title: 'Start Trip Image', vehicle: item.vehicle, dcNo: item.refNo });
-                            }}
-                            style={{
-                              position: 'absolute',
-                              bottom: '8px',
-                              right: '8px',
-                              padding: '4px 8px',
-                              backgroundColor: 'rgba(15, 23, 42, 0.75)',
-                              color: '#ffffff',
-                              borderRadius: '6px',
-                              border: 'none',
-                              fontSize: '0.75rem',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              backdropFilter: 'blur(4px)'
-                            }}
-                          >
-                            <ZoomIn size={12} /> View
-                          </button>
-                        </>
-                      ) : (
-                        <div style={{ textAlign: 'center', padding: '16px', color: 'var(--text-muted)' }}>
-                          <XCircle size={32} style={{ color: '#ef4444', opacity: 0.6, margin: '0 auto 6px' }} />
-                          <div style={{ fontSize: '0.8rem', fontWeight: '700', color: '#ef4444' }}>NO PHOTO AVAILABLE</div>
-                          <div style={{ fontSize: '0.72rem', marginTop: '2px' }}>Start trip photo missing</div>
+                  {photoSlots.map((slot) => {
+                    const hasImg = item[slot.hasKey];
+                    const imgUrl = item[slot.key];
+                    return (
+                      <div key={slot.key} style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
+                        <div
+                          onClick={() => hasImg && setPreviewImage({ url: imgUrl, title: slot.label, vehicle: item.vehicle, dcNo: item.refNo })}
+                          style={{
+                            position: 'relative',
+                            height: imgHeightPx,
+                            borderRadius: '8px',
+                            overflow: 'hidden',
+                            border: '1px solid var(--border-color)',
+                            backgroundColor: 'rgba(0,0,0,0.02)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: hasImg ? 'pointer' : 'default'
+                          }}
+                        >
+                          {hasImg ? (
+                            <>
+                              <ResilientEpodImage
+                                src={imgUrl}
+                                alt={slot.label}
+                                loading="lazy"
+                                style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#0f172a' }}
+                              />
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPreviewImage({ url: imgUrl, title: slot.label, vehicle: item.vehicle, dcNo: item.refNo });
+                                }}
+                                style={{
+                                  position: 'absolute',
+                                  bottom: '8px',
+                                  right: '8px',
+                                  padding: '4px 8px',
+                                  backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                                  color: '#ffffff',
+                                  borderRadius: '6px',
+                                  border: 'none',
+                                  fontSize: '0.75rem',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  backdropFilter: 'blur(4px)'
+                                }}
+                              >
+                                <ZoomIn size={12} /> View
+                              </button>
+                            </>
+                          ) : (
+                            <div style={{ textAlign: 'center', padding: '14px', color: 'var(--text-muted)' }}>
+                              <XCircle size={30} style={{ color: '#ef4444', opacity: 0.6, margin: '0 auto 6px' }} />
+                              <div style={{ fontSize: '0.76rem', fontWeight: '700', color: '#ef4444' }}>NO PHOTO AVAILABLE</div>
+                              <div style={{ fontSize: '0.7rem', marginTop: '2px' }}>{slot.missingText}</div>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                    <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-main)' }}>
-                      Start Trip Image
-                    </div>
-                  </div>
-
-                  {/* Right Column: EPOD Delivered Photo */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div
-                      onClick={() => item.hasEpod && setPreviewImage({ url: item.epodImage, title: 'End Trip Image - EPOD', vehicle: item.vehicle, dcNo: item.refNo })}
-                      style={{
-                        position: 'relative',
-                        height: imgHeightPx,
-                        borderRadius: '8px',
-                        overflow: 'hidden',
-                        border: '1px solid var(--border-color)',
-                        backgroundColor: 'rgba(0,0,0,0.02)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: item.hasEpod ? 'pointer' : 'default'
-                      }}
-                    >
-                      {item.hasEpod ? (
-                        <>
-                          <ResilientEpodImage
-                            src={item.epodImage}
-                            alt="EPOD"
-                            loading="lazy"
-                            style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#0f172a' }}
-                          />
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setPreviewImage({ url: item.epodImage, title: 'End Trip Image - EPOD', vehicle: item.vehicle, dcNo: item.refNo });
-                            }}
-                            style={{
-                              position: 'absolute',
-                              bottom: '8px',
-                              right: '8px',
-                              padding: '4px 8px',
-                              backgroundColor: 'rgba(15, 23, 42, 0.75)',
-                              color: '#ffffff',
-                              borderRadius: '6px',
-                              border: 'none',
-                              fontSize: '0.75rem',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              backdropFilter: 'blur(4px)'
-                            }}
-                          >
-                            <ZoomIn size={12} /> View
-                          </button>
-                        </>
-                      ) : (
-                        <div style={{ textAlign: 'center', padding: '16px', color: 'var(--text-muted)' }}>
-                          <XCircle size={32} style={{ color: '#ef4444', opacity: 0.6, margin: '0 auto 6px' }} />
-                          <div style={{ fontSize: '0.8rem', fontWeight: '700', color: '#ef4444' }}>NO PHOTO AVAILABLE</div>
-                          <div style={{ fontSize: '0.72rem', marginTop: '2px' }}>EPOD photo missing</div>
+                        <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {slot.label}
                         </div>
-                      )}
-                    </div>
-                    <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-main)' }}>
-                      End Trip Image - EPOD
-                    </div>
-                  </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
               </div>
@@ -1851,11 +1935,14 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                     />
                   </th>
                   <th style={{ padding: '12px 16px', fontWeight: '600' }}>Vehicle Number</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '600' }}>DC / Ref Number</th>
+                  <th style={{ padding: '12px 16px', fontWeight: '600' }}>{isFirstMile ? 'Reference Number' : 'DC / Ref Number'}</th>
                   <th style={{ padding: '12px 16px', fontWeight: '600' }}>District</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '600' }}>Godown</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '600', textAlign: 'center' }}>Start Trip Photo</th>
-                  <th style={{ padding: '12px 16px', fontWeight: '600', textAlign: 'center' }}>EPOD Photo</th>
+                  <th style={{ padding: '12px 16px', fontWeight: '600' }}>{isFirstMile ? 'Destination Godown' : 'Godown'}</th>
+                  {photoSlots.map((slot) => (
+                    <th key={slot.key} style={{ padding: '12px 16px', fontWeight: '600', textAlign: 'center' }}>
+                      {slot.label}
+                    </th>
+                  ))}
                   <th style={{ padding: '12px 16px', fontWeight: '600', textAlign: 'center' }}>Status</th>
                   <th style={{ padding: '12px 16px', fontWeight: '600', textAlign: 'center' }}>Inspect</th>
                 </tr>
@@ -1894,45 +1981,35 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                         {item.godown || 'N/A'}
                       </td>
                       
-                      {/* Start Photo Thumbnail */}
-                      <td style={{ padding: '8px 16px', textAlign: 'center' }}>
-                        {item.hasStart ? (
-                          <div 
-                            style={{ width: '48px', height: '48px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border-color)', margin: '0 auto', cursor: 'pointer', position: 'relative' }}
-                            onClick={() => setPreviewImage({ url: item.startTripImage, title: 'Start Trip Image', vehicle: item.vehicle, dcNo: item.refNo })}
-                            title="Click to zoom photo"
-                          >
-                            <ResilientEpodImage src={item.startTripImage} alt="Start" compact showFallbackLink={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: '0.78rem', color: '#ef4444', fontWeight: '600' }}>Missing</span>
-                        )}
-                      </td>
-
-                      {/* EPOD Photo Thumbnail */}
-                      <td style={{ padding: '8px 16px', textAlign: 'center' }}>
-                        {item.hasEpod ? (
-                          <div 
-                            style={{ width: '48px', height: '48px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border-color)', margin: '0 auto', cursor: 'pointer', position: 'relative' }}
-                            onClick={() => setPreviewImage({ url: item.epodImage, title: 'End Trip Image - EPOD', vehicle: item.vehicle, dcNo: item.refNo })}
-                            title="Click to zoom photo"
-                          >
-                            <ResilientEpodImage src={item.epodImage} alt="EPOD" compact showFallbackLink={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: '0.78rem', color: '#ef4444', fontWeight: '600' }}>Missing</span>
-                        )}
-                      </td>
+                      {photoSlots.map((slot) => {
+                        const hasImg = item[slot.hasKey];
+                        const imgUrl = item[slot.key];
+                        return (
+                          <td key={slot.key} style={{ padding: '8px 16px', textAlign: 'center' }}>
+                            {hasImg ? (
+                              <div 
+                                style={{ width: '48px', height: '48px', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--border-color)', margin: '0 auto', cursor: 'pointer', position: 'relative' }}
+                                onClick={() => setPreviewImage({ url: imgUrl, title: slot.label, vehicle: item.vehicle, dcNo: item.refNo })}
+                                title={`Click to zoom ${slot.label}`}
+                              >
+                                <ResilientEpodImage src={imgUrl} alt={slot.label} compact showFallbackLink={false} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              </div>
+                            ) : (
+                              <span style={{ fontSize: '0.78rem', color: '#ef4444', fontWeight: '600' }}>Missing</span>
+                            )}
+                          </td>
+                        );
+                      })}
 
                       {/* Status */}
                       <td style={{ padding: '12px 16px', textAlign: 'center' }}>
-                        {item.hasStart && item.hasEpod ? (
+                        {item.allPresent ? (
                           <span style={{ fontSize: '0.75rem', padding: '3px 8px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: '600' }}>
                             Complete
                           </span>
                         ) : (
                           <span style={{ fontSize: '0.75rem', padding: '3px 8px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', fontWeight: '600' }}>
-                            {!item.hasStart && !item.hasEpod ? 'Missing Both' : !item.hasStart ? 'Missing Start' : 'Missing EPOD'}
+                            {getMissingBadgeLabel(item)}
                           </span>
                         )}
                       </td>
@@ -1959,7 +2036,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
       {/* Bottom Pagination Bar */}
       {renderPaginationBar(true)}
 
-      {/* Full Trip Comparison Lightbox Modal (Side-by-Side Dual View - Portaled to Body to Fit Viewport Without Scrolling) */}
+      {/* Full Trip Comparison Lightbox Modal (Side-by-Side View - Portaled to Body to Fit Viewport Without Scrolling) */}
       {previewTrip && createPortal(
         <div
           onClick={() => setPreviewTrip(null)}
@@ -1980,7 +2057,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
             style={{
               backgroundColor: 'var(--bg-panel)',
               borderRadius: '16px',
-              maxWidth: '1180px',
+              maxWidth: isFirstMile ? '1380px' : '1180px',
               width: '100%',
               height: 'min(90vh, 780px)',
               display: 'flex',
@@ -2006,7 +2083,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
                     Trip Inspection: {previewTrip.vehicle || 'N/A'}
                   </h3>
                   <span style={{ fontSize: '0.8rem', padding: '2px 8px', borderRadius: '6px', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--accent-primary, #6366f1)', fontWeight: '700' }}>
-                    DC: {previewTrip.refNo || 'N/A'}
+                    {isFirstMile ? 'Ref' : 'DC'}: {previewTrip.refNo || 'N/A'}
                   </span>
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -2040,103 +2117,61 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData }) {
               padding: '16px 20px',
               overflow: 'hidden',
               display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '18px',
+              gridTemplateColumns: `repeat(${photoSlots.length}, minmax(0, 1fr))`,
+              gap: '16px',
               backgroundColor: 'var(--bg-panel)'
             }}>
-              {/* Start Trip Inspector Box */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minHeight: 0, height: '100%' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-                  <span style={{ fontSize: '0.9rem', fontWeight: '800', color: 'var(--text-main)' }}>
-                    1. Start Trip Photo (Vehicle Number Plate)
-                  </span>
-                  {previewTrip.hasStart && (
-                    <a 
-                      href={previewTrip.startTripImage} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      style={{ fontSize: '0.78rem', color: 'var(--accent-primary, #6366f1)', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
-                    >
-                      <ExternalLink size={13} /> Open Original
-                    </a>
-                  )}
-                </div>
-
-                <div style={{
-                  position: 'relative',
-                  flex: 1,
-                  minHeight: 0,
-                  borderRadius: '10px',
-                  overflow: 'hidden',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: '#0f172a',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  {previewTrip.hasStart ? (
-                    <ResilientEpodImage
-                      src={previewTrip.startTripImage}
-                      alt="Start Trip"
-                      loading="eager"
-                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
-                    />
-                  ) : (
-                    <div style={{ textAlign: 'center', color: '#ef4444' }}>
-                      <AlertTriangle size={48} style={{ opacity: 0.8, margin: '0 auto 10px' }} />
-                      <p style={{ fontWeight: '700', margin: 0 }}>Start Trip Photo Missing</p>
-                      <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>No vehicle photo uploaded at start of trip</span>
+              {photoSlots.map((slot, sIdx) => {
+                const hasImg = previewTrip[slot.hasKey];
+                const imgUrl = previewTrip[slot.key];
+                return (
+                  <div key={slot.key} style={{ display: 'flex', flexDirection: 'column', gap: '8px', minHeight: 0, height: '100%' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0, gap: '8px' }}>
+                      <span style={{ fontSize: '0.88rem', fontWeight: '800', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {sIdx + 1}. {slot.title}
+                      </span>
+                      {hasImg && (
+                        <a 
+                          href={imgUrl} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          style={{ fontSize: '0.78rem', color: 'var(--accent-primary, #6366f1)', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'none', flexShrink: 0 }}
+                        >
+                          <ExternalLink size={13} /> Open Original
+                        </a>
+                      )}
                     </div>
-                  )}
-                </div>
-              </div>
 
-              {/* EPOD Delivered Inspector Box */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minHeight: 0, height: '100%' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-                  <span style={{ fontSize: '0.9rem', fontWeight: '800', color: 'var(--text-main)' }}>
-                    2. End Trip Photo - EPOD (Stamped Acknowledgment)
-                  </span>
-                  {previewTrip.hasEpod && (
-                    <a 
-                      href={previewTrip.epodImage} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      style={{ fontSize: '0.78rem', color: 'var(--accent-primary, #6366f1)', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
-                    >
-                      <ExternalLink size={13} /> Open Original
-                    </a>
-                  )}
-                </div>
-
-                <div style={{
-                  position: 'relative',
-                  flex: 1,
-                  minHeight: 0,
-                  borderRadius: '10px',
-                  overflow: 'hidden',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: '#0f172a',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  {previewTrip.hasEpod ? (
-                    <ResilientEpodImage
-                      src={previewTrip.epodImage}
-                      alt="EPOD Delivered"
-                      loading="eager"
-                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
-                    />
-                  ) : (
-                    <div style={{ textAlign: 'center', color: '#ef4444' }}>
-                      <AlertTriangle size={48} style={{ opacity: 0.8, margin: '0 auto 10px' }} />
-                      <p style={{ fontWeight: '700', margin: 0 }}>Delivered EPOD Photo Missing</p>
-                      <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>No signed acknowledgment photo uploaded at delivery</span>
+                    <div style={{
+                      position: 'relative',
+                      flex: 1,
+                      minHeight: 0,
+                      borderRadius: '10px',
+                      overflow: 'hidden',
+                      border: '1px solid var(--border-color)',
+                      backgroundColor: '#0f172a',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}>
+                      {hasImg ? (
+                        <ResilientEpodImage
+                          src={imgUrl}
+                          alt={slot.label}
+                          loading="eager"
+                          style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain' }}
+                        />
+                      ) : (
+                        <div style={{ textAlign: 'center', color: '#ef4444', padding: '16px' }}>
+                          <AlertTriangle size={44} style={{ opacity: 0.8, margin: '0 auto 10px' }} />
+                          <p style={{ fontWeight: '700', margin: 0 }}>{slot.label} Missing</p>
+                          <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>{slot.pdfMissingText}</span>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Modal Footer */}
