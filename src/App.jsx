@@ -910,6 +910,22 @@ function App() {
     reader.readAsBinaryString(file);
   };
 
+  const handleUpdateGodownMaster = (updatedList, label = 'Customized via Admin') => {
+    const normalized = (updatedList || []).map((item, idx) => ({
+      ...item,
+      srNo: idx + 1,
+      destinationGodown: String(item.destinationGodown || '').trim(),
+      godownId: String(item.godownId || '').trim(),
+      district: String(item.district || '').trim()
+    })).filter(item => item.destinationGodown !== '');
+
+    const activeLabel = godownMasterFileName || label;
+    setGodownMasterList(normalized);
+    setGodownMasterFileName(activeLabel);
+    localStorage.setItem('gscscl_godown_master_custom', JSON.stringify(normalized));
+    localStorage.setItem('gscscl_godown_master_filename', activeLabel);
+  };
+
   const handleResetGodownMaster = () => {
     setGodownMasterList(DEFAULT_GODOWN_MASTER);
     setGodownMasterFileName('');
@@ -5410,7 +5426,14 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
           />
         )}
 
-          {activeReport === 'customize-report' && <CustomizeReport />}
+          {activeReport === 'customize-report' && (
+            <CustomizeReport
+              godownMasterList={godownMasterList}
+              godownMasterFileName={godownMasterFileName}
+              onUpdateGodownMaster={handleUpdateGodownMaster}
+              onResetGodownMaster={handleResetGodownMaster}
+            />
+          )}
 
         {/* Render content based on active report */}
         {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'first-mile-vehicle-registered' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts') && (

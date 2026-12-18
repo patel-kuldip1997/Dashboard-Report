@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { sha256 } from 'js-sha256';
 import { DEFAULT_REPORT_ATTRIBUTES } from '../reportAttributes';
+import { DEFAULT_GODOWN_MASTER } from '../data/defaultGodownMaster';
 
 const reportNames = {
   'first-mile-epod': 'First Mile EPOD',
@@ -26,7 +27,12 @@ const ADMIN_USERNAME = 'kuldipp@rbi.edu.in';
 // SHA-256 hash for 'Eyecon@123'
 const ADMIN_PASSWORD_HASH = 'd7e2340880afed33eb88dea1857a9328af70cfc7d57ddae66c60010451de883e';
 
-const CustomizeReport = () => {
+const CustomizeReport = ({
+  godownMasterList,
+  godownMasterFileName = '',
+  onUpdateGodownMaster,
+  onResetGodownMaster
+}) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -47,6 +53,159 @@ const CustomizeReport = () => {
 
   // Global Settings
   const [companyName, setCompanyName] = useState('FarEye Technologies Pvt. Ltd.');
+
+  // GSCSCL Godown Master Management State
+  const [isManagingGodowns, setIsManagingGodowns] = useState(false);
+  const [godownSearch, setGodownSearch] = useState('');
+  const [godownDistrictFilter, setGodownDistrictFilter] = useState('ALL');
+  const [newGodownId, setNewGodownId] = useState('');
+  const [newGodownName, setNewGodownName] = useState('');
+  const [newGodownDistrict, setNewGodownDistrict] = useState('');
+  const [editingGodownIdx, setEditingGodownIdx] = useState(null);
+  const [editGodownId, setEditGodownId] = useState('');
+  const [editGodownName, setEditGodownName] = useState('');
+  const [editGodownDistrict, setEditGodownDistrict] = useState('');
+
+  const activeGodowns = useMemo(
+    () => (Array.isArray(godownMasterList) ? godownMasterList : DEFAULT_GODOWN_MASTER),
+    [godownMasterList]
+  );
+
+  const uniqueDistricts = useMemo(() => {
+    const set = new Set(activeGodowns.map(g => String(g.district || '').trim()).filter(Boolean));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [activeGodowns]);
+
+  const filteredGodowns = useMemo(() => {
+    const q = godownSearch.trim().toLowerCase();
+    return activeGodowns
+      .map((item, idx) => ({ ...item, _idx: idx }))
+      .filter(item => {
+        if (godownDistrictFilter !== 'ALL' && String(item.district || '').trim() !== godownDistrictFilter) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          String(item.destinationGodown || '').toLowerCase().includes(q) ||
+          String(item.godownId || '').toLowerCase().includes(q) ||
+          String(item.district || '').toLowerCase().includes(q)
+        );
+      });
+  }, [activeGodowns, godownSearch, godownDistrictFilter]);
+
+  const persistGodownList = (nextList) => {
+    const sorted = [...nextList]
+      .sort((a, b) => String(a.destinationGodown || '').localeCompare(String(b.destinationGodown || '')))
+      .map((item, idx) => ({
+        ...item,
+        srNo: idx + 1
+      }));
+    if (onUpdateGodownMaster) {
+      onUpdateGodownMaster(sorted, 'Customized via Admin');
+    } else {
+      localStorage.setItem('gscscl_godown_master_custom', JSON.stringify(sorted));
+      localStorage.setItem('gscscl_godown_master_filename', 'Customized via Admin');
+    }
+  };
+
+  const handleAddGodown = (e) => {
+    e.preventDefault();
+    const idTrim = newGodownId.trim();
+    const nameTrim = newGodownName.trim().toUpperCase();
+    const distTrim = newGodownDistrict.trim().toUpperCase();
+
+    if (!nameTrim || !distTrim) {
+      showAlert('Please enter both Godown Name and District.');
+      return;
+    }
+
+    if (idTrim && activeGodowns.some(g => String(g.godownId || '').trim() === idTrim)) {
+      showAlert(`Godown ID "${idTrim}" already exists in the master list.`);
+      return;
+    }
+
+    if (
+      activeGodowns.some(
+        g =>
+          String(g.destinationGodown || '').trim().toLowerCase() === nameTrim.toLowerCase() &&
+          String(g.district || '').trim().toLowerCase() === distTrim.toLowerCase()
+      )
+    ) {
+      showAlert(`Godown "${nameTrim}" in "${distTrim}" already exists.`);
+      return;
+    }
+
+    const nextList = [
+      ...activeGodowns,
+      {
+        srNo: activeGodowns.length + 1,
+        destinationGodown: nameTrim,
+        godownId: idTrim,
+        district: distTrim
+      }
+    ];
+    persistGodownList(nextList);
+    setNewGodownId('');
+    setNewGodownName('');
+    setNewGodownDistrict('');
+    showAlert(`Godown "${nameTrim}" (${distTrim}) added! Active master now has ${nextList.length} godowns.`);
+  };
+
+  const startEditGodown = (item) => {
+    setEditingGodownIdx(item._idx);
+    setEditGodownId(String(item.godownId || ''));
+    setEditGodownName(String(item.destinationGodown || ''));
+    setEditGodownDistrict(String(item.district || ''));
+  };
+
+  const handleSaveEditGodown = (targetIdx) => {
+    const idTrim = editGodownId.trim();
+    const nameTrim = editGodownName.trim();
+    const distTrim = editGodownDistrict.trim();
+
+    if (!nameTrim || !distTrim) {
+      showAlert('Godown Name and District cannot be empty.');
+      return;
+    }
+
+    if (
+      idTrim &&
+      activeGodowns.some((g, idx) => idx !== targetIdx && String(g.godownId || '').trim() === idTrim)
+    ) {
+      showAlert(`Godown ID "${idTrim}" is already used by another godown.`);
+      return;
+    }
+
+    const nextList = activeGodowns.map((g, idx) =>
+      idx === targetIdx
+        ? { ...g, godownId: idTrim, destinationGodown: nameTrim, district: distTrim }
+        : g
+    );
+    persistGodownList(nextList);
+    setEditingGodownIdx(null);
+    showAlert(`Updated godown "${nameTrim}" successfully.`);
+  };
+
+  const handleDeleteGodown = (item) => {
+    showConfirm(`Are you sure you want to remove godown "${item.destinationGodown}" (${item.district}) from the active master list?`, () => {
+      const nextList = activeGodowns.filter((_, idx) => idx !== item._idx);
+      persistGodownList(nextList);
+      if (editingGodownIdx === item._idx) setEditingGodownIdx(null);
+    });
+  };
+
+  const handleResetGodowns = () => {
+    showConfirm(`Reset GSCSCL Godown Master back to the preloaded default list (${DEFAULT_GODOWN_MASTER.length} godowns)? Any custom additions will be cleared.`, () => {
+      if (onResetGodownMaster) {
+        onResetGodownMaster();
+      } else {
+        localStorage.removeItem('gscscl_godown_master_custom');
+        localStorage.removeItem('gscscl_godown_master_filename');
+      }
+      setEditingGodownIdx(null);
+      showAlert(`Restored default GSCSCL Godown Master (${DEFAULT_GODOWN_MASTER.length} Godowns).`);
+    });
+  };
 
   // Custom Alert State
   const [modalConfig, setModalConfig] = useState({ isOpen: false, type: 'alert', message: '', onConfirm: null });
@@ -352,9 +511,9 @@ const CustomizeReport = () => {
           </button>
       </div>
 
-      {!selectedReport ? (
+      {!selectedReport && !isManagingGodowns ? (
         <>
-            <div style={{ backgroundColor: 'var(--bg-panel, white)', borderRadius: '8px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', marginBottom: '32px' }}>
+            <div style={{ backgroundColor: 'var(--bg-panel, white)', borderRadius: '8px', padding: '24px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', marginBottom: '24px' }}>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--text-main, #1e293b)', margin: '0 0 16px 0', display: 'flex', alignItems: 'center' }}>
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ marginRight: '8px', color: '#3b82f6' }}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
                     Global Settings
@@ -392,6 +551,34 @@ const CustomizeReport = () => {
                 </p>
             </div>
 
+            <div
+              onClick={() => setIsManagingGodowns(true)}
+              style={{ backgroundColor: 'var(--bg-panel, white)', borderRadius: '8px', padding: '24px', border: '1px solid #bfdbfe', boxShadow: '0 1px 3px rgba(0,0,0,0.08)', marginBottom: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', transition: 'transform 0.2s, box-shadow 0.2s' }}
+              onMouseOver={(e) => { e.currentTarget.style.boxShadow = '0 4px 10px rgba(37,99,235,0.12)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
+              onMouseOut={(e) => { e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)'; e.currentTarget.style.transform = 'translateY(0)'; }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div style={{ width: '46px', height: '46px', borderRadius: '12px', backgroundColor: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 9h.01M15 9h.01M9 13h.01M15 13h.01"></path></svg>
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 'bold', color: 'var(--text-main, #1e293b)', margin: '0 0 4px 0' }}>
+                    GSCSCL Godown Master ({activeGodowns.length} Active Godowns)
+                  </h3>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--text-muted, #64748b)', margin: 0 }}>
+                    {godownMasterFileName ? `Custom Master (${godownMasterFileName})` : 'Default Preloaded Master'} — Add, edit, search, or remove godowns used in Last Mile EPOD & Missing Godowns reports.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setIsManagingGodowns(true); }}
+                style={{ padding: '10px 18px', backgroundColor: '#2563eb', color: 'white', borderRadius: '8px', border: 'none', fontWeight: '600', cursor: 'pointer', fontSize: '0.9rem' }}
+              >
+                Add / Manage Godowns
+              </button>
+            </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '24px' }}>
           {Object.keys(DEFAULT_REPORT_ATTRIBUTES).map(reportKey => (
             <div 
@@ -414,6 +601,222 @@ const CustomizeReport = () => {
           ))}
         </div>
         </>
+      ) : isManagingGodowns ? (
+        <div style={{ backgroundColor: 'var(--bg-panel, white)', borderRadius: '8px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => { setIsManagingGodowns(false); setEditingGodownIdx(null); }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', marginRight: '16px', display: 'flex', alignItems: 'center' }}
+              >
+                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+              </button>
+              <div>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', color: 'var(--text-main, #1e293b)', margin: 0 }}>
+                  GSCSCL Godown Master ({activeGodowns.length} Active)
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted, #64748b)', margin: '2px 0 0 0' }}>
+                  {godownMasterFileName ? `Source: ${godownMasterFileName}` : `Source: Preloaded Default Master (${DEFAULT_GODOWN_MASTER.length})`}
+                </p>
+              </div>
+            </div>
+            {godownMasterFileName && (
+              <button
+                type="button"
+                onClick={handleResetGodowns}
+                style={{ backgroundColor: '#ef4444', color: 'white', padding: '8px 14px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontWeight: '500', fontSize: '0.875rem' }}
+              >
+                Reset Default ({DEFAULT_GODOWN_MASTER.length})
+              </button>
+            )}
+          </div>
+
+          {/* Add New Godown Form */}
+          <form onSubmit={handleAddGodown} style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '18px', marginBottom: '20px' }}>
+            <h4 style={{ margin: '0 0 12px 0', fontSize: '1rem', fontWeight: '700', color: '#1e293b' }}>Add New Godown</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', alignItems: 'end' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', color: '#475569', marginBottom: '6px' }}>Godown ID (unique)</label>
+                <input
+                  type="text"
+                  value={newGodownId}
+                  onChange={(e) => setNewGodownId(e.target.value)}
+                  placeholder="e.g. 238"
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', backgroundColor: 'white', color: '#0f172a' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', color: '#475569', marginBottom: '6px' }}>Godown Name *</label>
+                <input
+                  type="text"
+                  value={newGodownName}
+                  onChange={(e) => setNewGodownName(e.target.value)}
+                  placeholder="e.g. SUIGAM"
+                  required
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', backgroundColor: 'white', color: '#0f172a' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '600', color: '#475569', marginBottom: '6px' }}>District *</label>
+                <input
+                  type="text"
+                  list="godown-district-options"
+                  value={newGodownDistrict}
+                  onChange={(e) => setNewGodownDistrict(e.target.value)}
+                  placeholder="e.g. VAV-THARAD"
+                  required
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', outline: 'none', backgroundColor: 'white', color: '#0f172a' }}
+                />
+                <datalist id="godown-district-options">
+                  {uniqueDistricts.map(dist => (
+                    <option key={dist} value={dist} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <button
+                  type="submit"
+                  style={{ width: '100%', padding: '10px 18px', backgroundColor: '#2563eb', color: 'white', borderRadius: '6px', border: 'none', fontWeight: '600', cursor: 'pointer', fontSize: '0.9rem' }}
+                >
+                  + Add Godown
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {/* Search & District Filter */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', flex: 1 }}>
+              <input
+                type="text"
+                value={godownSearch}
+                onChange={(e) => setGodownSearch(e.target.value)}
+                placeholder="Search by Godown Name, ID, or District..."
+                style={{ flex: '1 1 240px', maxWidth: '380px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.875rem', outline: 'none', backgroundColor: 'white', color: '#0f172a' }}
+              />
+              <select
+                value={godownDistrictFilter}
+                onChange={(e) => setGodownDistrictFilter(e.target.value)}
+                style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.875rem', outline: 'none', backgroundColor: 'white', color: '#0f172a' }}
+              >
+                <option value="ALL">All Districts ({uniqueDistricts.length})</option>
+                {uniqueDistricts.map(dist => (
+                  <option key={dist} value={dist}>{dist}</option>
+                ))}
+              </select>
+            </div>
+            <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: '500' }}>
+              Showing {filteredGodowns.length} of {activeGodowns.length} godowns
+            </span>
+          </div>
+
+          {/* Master List Table */}
+          <div style={{ maxHeight: '460px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+              <thead style={{ position: 'sticky', top: 0, backgroundColor: '#f1f5f9', zIndex: 1 }}>
+                <tr>
+                  <th style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '1px solid #e2e8f0', color: '#334155' }}>Sr. No.</th>
+                  <th style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '1px solid #e2e8f0', color: '#334155' }}>Godown ID</th>
+                  <th style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '1px solid #e2e8f0', color: '#334155' }}>Godown Name</th>
+                  <th style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '1px solid #e2e8f0', color: '#334155' }}>District</th>
+                  <th style={{ textAlign: 'right', padding: '10px 12px', borderBottom: '1px solid #e2e8f0', color: '#334155' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredGodowns.map((item, rowIdx) => {
+                  const isEditing = editingGodownIdx === item._idx;
+                  return (
+                    <tr key={`${item.godownId || 'id'}-${item.destinationGodown}-${item._idx}`} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: rowIdx % 2 === 0 ? 'white' : '#fafafa' }}>
+                      <td style={{ padding: '9px 12px', color: '#64748b' }}>{item.srNo || (item._idx + 1)}</td>
+                      <td style={{ padding: '9px 12px', color: '#0f172a', fontWeight: '500' }}>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editGodownId}
+                            onChange={(e) => setEditGodownId(e.target.value)}
+                            style={{ width: '90px', padding: '5px 8px', border: '1px solid #93c5fd', borderRadius: '4px', fontSize: '0.85rem' }}
+                          />
+                        ) : (
+                          item.godownId || '-'
+                        )}
+                      </td>
+                      <td style={{ padding: '9px 12px', color: '#0f172a', fontWeight: '600' }}>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editGodownName}
+                            onChange={(e) => setEditGodownName(e.target.value)}
+                            style={{ width: '100%', padding: '5px 8px', border: '1px solid #93c5fd', borderRadius: '4px', fontSize: '0.85rem' }}
+                          />
+                        ) : (
+                          item.destinationGodown
+                        )}
+                      </td>
+                      <td style={{ padding: '9px 12px', color: '#334155' }}>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            list="godown-district-options"
+                            value={editGodownDistrict}
+                            onChange={(e) => setEditGodownDistrict(e.target.value)}
+                            style={{ width: '100%', padding: '5px 8px', border: '1px solid #93c5fd', borderRadius: '4px', fontSize: '0.85rem' }}
+                          />
+                        ) : (
+                          item.district
+                        )}
+                      </td>
+                      <td style={{ padding: '9px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        {isEditing ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEditGodown(item._idx)}
+                              style={{ marginRight: '8px', padding: '4px 10px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '4px', fontSize: '0.78rem', cursor: 'pointer', fontWeight: '600' }}
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingGodownIdx(null)}
+                              style={{ padding: '4px 10px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '4px', fontSize: '0.78rem', cursor: 'pointer' }}
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => startEditGodown(item)}
+                              style={{ marginRight: '8px', padding: '4px 10px', backgroundColor: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe', borderRadius: '4px', fontSize: '0.78rem', cursor: 'pointer', fontWeight: '500' }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteGodown(item)}
+                              style={{ padding: '4px 10px', backgroundColor: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', borderRadius: '4px', fontSize: '0.78rem', cursor: 'pointer', fontWeight: '500' }}
+                            >
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filteredGodowns.length === 0 && (
+                  <tr>
+                    <td colSpan={5} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                      No matching godowns found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : (
         <div style={{ backgroundColor: 'var(--bg-panel, white)', borderRadius: '8px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e2e8f0' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', paddingBottom: '16px', borderBottom: '1px solid #e2e8f0' }}>
