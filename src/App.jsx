@@ -1011,10 +1011,14 @@ function App() {
   const [remarksFilter, setRemarksFilter] = useState(null);
   const [imeiStatusFilter, setImeiStatusFilter] = useState(null);
   const [districtFilter, setDistrictFilter] = useState(null);
+  const [transporterFilter, setTransporterFilter] = useState(null);
+  const [godownFilter, setGodownFilter] = useState(null);
   const [vehicleFilter, setVehicleFilter] = useState(null);
   const [lrFilterMode, setLrFilterMode] = useState('all'); // 'all' | 'with_lr' | 'without_lr'
   const [lrNumberFilter, setLrNumberFilter] = useState(null); // null means all, or Array of selected LR numbers
   const [topNLimit, setTopNLimit] = useState(10);
+  const [lmVehicleMinDcs, setLmVehicleMinDcs] = useState(1);
+  const [lrSummarySearch, setLrSummarySearch] = useState('');
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   
   // Pagination State
@@ -2283,6 +2287,8 @@ function App() {
 
   const handleMenuClick = (reportType) => {
     setDistrictFilter(null);
+    setTransporterFilter(null);
+    setGodownFilter(null);
     setVehicleFilter(null);
     setWbIdFilter(null);
     setImeiStatusFilter(null);
@@ -2297,6 +2303,9 @@ function App() {
     setTpDateFilter(null);
     setLrFilterMode('all');
     setLrNumberFilter(null);
+    setTopNLimit(10);
+    setLmVehicleMinDcs(1);
+    setLrSummarySearch('');
     setRemarksFilter(null);
     setActiveReport(reportType);
     if (reportType === 'amul' || reportType.startsWith('amul-')) {
@@ -2323,6 +2332,8 @@ function App() {
       if (fmAllFilesRef.current) fmAllFilesRef.current.value = '';
     }
     setDistrictFilter(null);
+    setTransporterFilter(null);
+    setGodownFilter(null);
     setVehicleFilter(null);
     setWbIdFilter(null);
     setImeiStatusFilter(null);
@@ -2338,14 +2349,17 @@ function App() {
     setTpDateFilter(null);
     setLrFilterMode('all');
     setLrNumberFilter(null);
+    setTopNLimit(10);
+    setLmVehicleMinDcs(1);
+    setLrSummarySearch('');
     setRemarksFilter(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Extract unique filter options for Last Mile EPOD, Lifting Report, and Multi-Trip
-  const { uniqueDcMonths, uniqueDcDates, uniqueEpodStatuses, uniqueTpDates, uniqueRemarks, uniqueWbIds, uniqueImeiStatuses, uniqueDistricts, uniqueVehicles, uniqueLrNumbers } = useMemo(() => {
+  // Extract unique filter options for Last Mile EPOD, Lifting Report, Multi-Trip, and Vehicle Assigned
+  const { uniqueDcMonths, uniqueDcDates, uniqueEpodStatuses, uniqueTpDates, uniqueRemarks, uniqueWbIds, uniqueImeiStatuses, uniqueDistricts, uniqueTransporters, uniqueGodowns, uniqueVehicles, uniqueLrNumbers } = useMemo(() => {
     const cached = reportFilters[activeReport];
-    const hasCachedOptions = cached && (
+    const hasCachedOptions = activeReport !== 'last-mile-vehicle-assigned' && cached && (
       (cached.uniqueDcMonths && cached.uniqueDcMonths.length > 0) ||
       (cached.uniqueDistricts && cached.uniqueDistricts.length > 0) ||
       (cached.uniqueTpDates && cached.uniqueTpDates.length > 0) ||
@@ -2363,12 +2377,14 @@ function App() {
         uniqueWbIds: cached.uniqueWbIds || [],
         uniqueImeiStatuses: cached.uniqueImeiStatuses || [],
         uniqueDistricts: cached.uniqueDistricts || [],
+        uniqueTransporters: cached.uniqueTransporters || [],
+        uniqueGodowns: cached.uniqueGodowns || [],
         uniqueVehicles: cached.uniqueVehicles || [],
         uniqueLrNumbers: cached.uniqueLrNumbers || []
       };
     }
     if (rawData.length === 0) {
-        return { uniqueDcMonths: [], uniqueDcDates: [], uniqueEpodStatuses: [], uniqueTpDates: [], uniqueRemarks: [], uniqueWbIds: [], uniqueImeiStatuses: [], uniqueDistricts: [], uniqueVehicles: [], uniqueLrNumbers: [] };
+        return { uniqueDcMonths: [], uniqueDcDates: [], uniqueEpodStatuses: [], uniqueTpDates: [], uniqueRemarks: [], uniqueWbIds: [], uniqueImeiStatuses: [], uniqueDistricts: [], uniqueTransporters: [], uniqueGodowns: [], uniqueVehicles: [], uniqueLrNumbers: [] };
     }
     const months = new Set();
     const dates = new Set();
@@ -2378,6 +2394,8 @@ function App() {
     const wbIds = new Set();
     const imeiStatuses = new Set();
     const districts = new Set();
+    const transporters = new Set();
+    const godowns = new Set();
     const vehicles = new Set();
     const lrNumbers = new Set();
     rawData.forEach(r => {
@@ -2402,7 +2420,12 @@ function App() {
       }
       if (r.imeiStatus) imeiStatuses.add(r.imeiStatus);
       if (r.district) districts.add(r.district);
-      if (r.vehicleNo && !r.isSubtotal) vehicles.add(r.vehicleNo);
+      const tName = r.transporterName || r.transporter;
+      if (tName && !r.isSubtotal) transporters.add(String(tName).trim());
+      const gName = r.gscsclGodown || r.godown;
+      if (gName && !r.isSubtotal) godowns.add(String(gName).trim());
+      const vehVal = r.vehicleNumberUser || r.vehicleNo;
+      if (vehVal && !r.isSubtotal) vehicles.add(String(vehVal).trim());
       const lr = getRowLrValue(r);
       if (lr && isRowHasValidLr(r)) lrNumbers.add(lr);
     });
@@ -2415,6 +2438,8 @@ function App() {
       uniqueWbIds: Array.from(wbIds).sort(),
       uniqueImeiStatuses: Array.from(imeiStatuses).sort(),
       uniqueDistricts: Array.from(districts).sort(),
+      uniqueTransporters: Array.from(transporters).sort(),
+      uniqueGodowns: Array.from(godowns).sort(),
       uniqueVehicles: Array.from(vehicles).sort(),
       uniqueLrNumbers: Array.from(lrNumbers).sort()
     };
@@ -2679,6 +2704,28 @@ function App() {
           filtered = filtered.filter(row => dcDateFilter.includes(row.dcCreationDate));
        }
     } else if (activeReport === 'last-mile-vehicle-assigned') {
+       if (lrFilterMode && lrFilterMode !== 'all') {
+          filtered = filtered.filter(row => {
+             const hasValid = isRowHasValidLr(row);
+             return lrFilterMode === 'with_lr' ? hasValid : !hasValid;
+          });
+       }
+       if (lrNumberFilter !== null && lrNumberFilter.length > 0) {
+          const lrSet = new Set(lrNumberFilter);
+          filtered = filtered.filter(row => lrSet.has(getRowLrValue(row)));
+       }
+       if (transporterFilter !== null && transporterFilter.length > 0) {
+          const transSet = new Set(transporterFilter);
+          filtered = filtered.filter(row => transSet.has(String(row.transporterName || '').trim()));
+       }
+       if (godownFilter !== null && godownFilter.length > 0) {
+          const godownSet = new Set(godownFilter);
+          filtered = filtered.filter(row => godownSet.has(String(row.gscsclGodown || '').trim()));
+       }
+       if (vehicleFilter !== null && vehicleFilter.length > 0) {
+          const vehSet = new Set(vehicleFilter);
+          filtered = filtered.filter(row => vehSet.has(String(row.vehicleNumberUser || '').trim()));
+       }
        if (dcDateFilter !== null) {
           filtered = filtered.filter(row => dcDateFilter.includes(row.dcCreationDate));
        }
@@ -3100,7 +3147,176 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
       groupedData.push(grandTotalRow);
     }
     return groupedData;
-  }, [rawData, filterStatus, activeReport, dcMonthFilter, dcDateFilter, epodStatusFilter, visibleColumns, globalSearchTerm, tpDateFilter, wbIdFilter, remarksFilter, imeiStatusFilter, districtFilter, vehicleFilter, firstMileTab, roTab, lastMileEpodTab, liftingTab, lrFilterMode, lrNumberFilter]);
+  }, [rawData, filterStatus, activeReport, dcMonthFilter, dcDateFilter, epodStatusFilter, visibleColumns, globalSearchTerm, tpDateFilter, wbIdFilter, remarksFilter, imeiStatusFilter, districtFilter, transporterFilter, godownFilter, vehicleFilter, firstMileTab, roTab, lastMileEpodTab, liftingTab, lrFilterMode, lrNumberFilter]);
+
+  const lmVehicleSummaryStats = useMemo(() => {
+    if (activeReport !== 'last-mile-vehicle-assigned' || displayData.length === 0) {
+      return { allLRs: [], filteredLRs: [], visibleLRs: [], totalDcs: 0, totalMt: 0, totalKg: 0, uniqueVehicles: 0, multiDcLrs: 0 };
+    }
+    const validRows = displayData.filter(r => !r.isSubtotal);
+    const summaryMap = {};
+    const vehSet = new Set();
+    let totalMt = 0;
+    let totalKg = 0;
+
+    validRows.forEach(row => {
+      if (row.vehicleNumberUser) vehSet.add(String(row.vehicleNumberUser).trim());
+      totalMt += (Number(row.qtyMt) || 0);
+      totalKg += (Number(row.qtyKg) || 0);
+
+      const lr = String(row.lrNumber || '').trim();
+      if (!lr) return;
+      if (!summaryMap[lr]) {
+        summaryMap[lr] = {
+          lrNumber: lr,
+          district: row.district || '',
+          transporter: row.transporterName || '',
+          vehicle: row.vehicleNumberUser || '',
+          godownsSet: new Set(),
+          dcDatesSet: new Set(),
+          epodCompleted: 0,
+          epodPending: 0,
+          totalDCs: 0,
+          totalKg: 0,
+          totalMt: 0
+        };
+      }
+      const entry = summaryMap[lr];
+      entry.totalDCs += 1;
+      entry.totalKg += (Number(row.qtyKg) || 0);
+      entry.totalMt += (Number(row.qtyMt) || 0);
+      if (row.gscsclGodown) entry.godownsSet.add(String(row.gscsclGodown).trim());
+      if (row.dcCreationDate) entry.dcDatesSet.add(String(row.dcCreationDate).trim());
+      const stLower = String(row.epodStatus || '').toLowerCase();
+      if (stLower.includes('deliver') || stLower.includes('complete')) entry.epodCompleted += 1;
+      else entry.epodPending += 1;
+    });
+
+    const allLRs = Object.values(summaryMap)
+      .map(entry => ({
+        ...entry,
+        godownsLabel: Array.from(entry.godownsSet).join(', ') || '—',
+        dcDatesLabel: Array.from(entry.dcDatesSet).join(', ') || '—'
+      }))
+      .sort((a, b) => (b.totalDCs - a.totalDCs) || (b.totalMt - a.totalMt));
+
+    const minDcsNum = Number(lmVehicleMinDcs) || 1;
+    const q = lrSummarySearch.trim().toLowerCase();
+    const filteredLRs = allLRs.filter(lr => {
+      if (lr.totalDCs < minDcsNum) return false;
+      if (!q) return true;
+      return (
+        lr.lrNumber.toLowerCase().includes(q) ||
+        lr.district.toLowerCase().includes(q) ||
+        lr.transporter.toLowerCase().includes(q) ||
+        lr.vehicle.toLowerCase().includes(q) ||
+        lr.godownsLabel.toLowerCase().includes(q)
+      );
+    });
+
+    const visibleLRs = topNLimit === 'all' ? filteredLRs : filteredLRs.slice(0, Number(topNLimit) || 10);
+    return {
+      allLRs,
+      filteredLRs,
+      visibleLRs,
+      totalDcs: validRows.length,
+      totalMt,
+      totalKg,
+      uniqueVehicles: vehSet.size,
+      multiDcLrs: allLRs.filter(x => x.totalDCs > 1).length
+    };
+  }, [activeReport, displayData, lmVehicleMinDcs, lrSummarySearch, topNLimit]);
+
+  const buildLmVehicleSummaryExcelSheet = (summaryList) => {
+    const summarySheetRows = summaryList.map((lr, idx) => ({
+      'Sr. No.': idx + 1,
+      'LR Number': lr.lrNumber,
+      'District': lr.district,
+      'Transporter': lr.transporter,
+      'Vehicle Number': lr.vehicle,
+      'GSCSCL Godown(s)': lr.godownsLabel,
+      'DC Date(s)': lr.dcDatesLabel,
+      'Assigned DCs': lr.totalDCs,
+      'EPOD Delivered': lr.epodCompleted,
+      'EPOD Pending': lr.epodPending,
+      'Total Qty (KG)': Number(lr.totalKg.toFixed(2)),
+      'Total Qty (MT)': Number(lr.totalMt.toFixed(3))
+    }));
+    if (summaryList.length > 0) {
+      summarySheetRows.push({
+        'Sr. No.': '',
+        'LR Number': 'GRAND TOTAL',
+        'District': '',
+        'Transporter': '',
+        'Vehicle Number': '',
+        'GSCSCL Godown(s)': '',
+        'DC Date(s)': `${summaryList.length} LRs`,
+        'Assigned DCs': summaryList.reduce((s, r) => s + r.totalDCs, 0),
+        'EPOD Delivered': summaryList.reduce((s, r) => s + r.epodCompleted, 0),
+        'EPOD Pending': summaryList.reduce((s, r) => s + r.epodPending, 0),
+        'Total Qty (KG)': Number(summaryList.reduce((s, r) => s + r.totalKg, 0).toFixed(2)),
+        'Total Qty (MT)': Number(summaryList.reduce((s, r) => s + r.totalMt, 0).toFixed(3))
+      });
+    }
+    const ws = XLSX.utils.json_to_sheet(summarySheetRows);
+    ws['!cols'] = [
+      { wch: 8 }, { wch: 28 }, { wch: 18 }, { wch: 28 }, { wch: 16 },
+      { wch: 28 }, { wch: 16 }, { wch: 14 }, { wch: 15 }, { wch: 14 }, { wch: 15 }, { wch: 15 }
+    ];
+    if (ws['!ref']) ws['!autofilter'] = { ref: ws['!ref'] };
+    return ws;
+  };
+
+  const getLmVehicleActiveFilterText = () => {
+    const chips = [];
+    if (districtFilter?.length) chips.push(`District: ${districtFilter.join(', ')}`);
+    if (transporterFilter?.length) chips.push(`Transporter: ${transporterFilter.join(', ')}`);
+    if (godownFilter?.length) chips.push(`Godown: ${godownFilter.join(', ')}`);
+    if (vehicleFilter?.length) chips.push(`Vehicle: ${vehicleFilter.join(', ')}`);
+    if (dcDateFilter?.length) chips.push(`DC Date: ${dcDateFilter.join(', ')}`);
+    if (epodStatusFilter?.length) chips.push(`EPOD Status: ${epodStatusFilter.join(', ')}`);
+    if (lrFilterMode && lrFilterMode !== 'all') chips.push(`LR Mode: ${lrFilterMode === 'with_lr' ? 'With LR' : 'Without LR'}`);
+    if (lrNumberFilter?.length) chips.push(`LRs: ${lrNumberFilter.length} selected`);
+    if (Number(lmVehicleMinDcs) > 1) chips.push(`Min DCs: ${lmVehicleMinDcs}+`);
+    if (lrSummarySearch.trim()) chips.push(`LR Search: "${lrSummarySearch.trim()}"`);
+    if (globalSearchTerm.trim()) chips.push(`Search: "${globalSearchTerm.trim()}"`);
+    return chips.join('  •  ');
+  };
+
+  const drawLmVehicleSummaryPdfTable = (doc, summaryList, startY, isLandscape, drawPageDecor) => {
+    const body = summaryList.map((lr, idx) => [
+      idx + 1,
+      lr.lrNumber,
+      lr.district,
+      lr.transporter,
+      lr.vehicle,
+      lr.godownsLabel,
+      lr.totalDCs,
+      lr.totalMt.toFixed(3)
+    ]);
+    if (body.length > 0) {
+      body.push([
+        { content: 'GRAND TOTAL', colSpan: 6, styles: { halign: 'center', fontStyle: 'bold', fillColor: [252, 213, 180], textColor: [0, 0, 0] } },
+        { content: String(summaryList.reduce((s, r) => s + r.totalDCs, 0)), styles: { halign: 'center', fontStyle: 'bold', fillColor: [252, 213, 180], textColor: [0, 0, 0] } },
+        { content: summaryList.reduce((s, r) => s + r.totalMt, 0).toFixed(3), styles: { halign: 'center', fontStyle: 'bold', fillColor: [252, 213, 180], textColor: [0, 0, 0] } }
+      ]);
+    }
+    autoTable(doc, {
+      head: [['Sr.', 'LR Number', 'District', 'Transporter', 'Vehicle', 'Godown(s)', 'Assigned DCs', 'Total Qty (MT)']],
+      body,
+      startY,
+      theme: 'grid',
+      styles: { fontSize: isLandscape ? 7.5 : 6.5, cellPadding: 1.5, textColor: [15, 23, 42], lineColor: [0, 0, 0], lineWidth: 0.1, overflow: 'linebreak' },
+      headStyles: { fillColor: [180, 198, 231], textColor: [15, 23, 42], fontStyle: 'bold', halign: 'center', valign: 'middle' },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        6: { halign: 'center', fontStyle: 'bold' },
+        7: { halign: 'center' }
+      },
+      margin: { left: 8, right: 8, top: 10, bottom: 15 },
+      didDrawPage: drawPageDecor
+    });
+  };
 
   // Reset pagination when data or filters change
   useEffect(() => {
@@ -3198,6 +3414,10 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
     }
 
     const wb = XLSX.utils.book_new();
+
+    if (activeReport === 'last-mile-vehicle-assigned' && lmVehicleSummaryStats.filteredLRs.length > 0) {
+      XLSX.utils.book_append_sheet(wb, buildLmVehicleSummaryExcelSheet(lmVehicleSummaryStats.filteredLRs), 'LR Assignment Summary');
+    }
 
     if (activeReport === 'first-mile-vehicle-registered') {
       const statusFiltered = fmVehicleStatusFilter === 'unused'
@@ -4003,6 +4223,82 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
     };
 
     drawHeader();
+
+    if (activeReport === 'last-mile-vehicle-assigned') {
+      const summaryRows = lmVehicleSummaryStats.filteredLRs;
+      const filterText = getLmVehicleActiveFilterText();
+
+      let curY = 36;
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(30, 41, 59);
+      doc.text(
+        `Total Assigned DCs: ${lmVehicleSummaryStats.totalDcs.toLocaleString()}   |   Unique LRs: ${summaryRows.length.toLocaleString()}   |   Vehicles: ${lmVehicleSummaryStats.uniqueVehicles.toLocaleString()}   |   Total Qty: ${lmVehicleSummaryStats.totalMt.toFixed(3)} MT`,
+        10,
+        curY
+      );
+      curY += 5;
+      if (filterText) {
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(71, 85, 105);
+        const wrappedFilterText = doc.splitTextToSize(`Filters: ${filterText}`, pageWidth - 20);
+        doc.text(wrappedFilterText, 10, curY);
+        curY += wrappedFilterText.length * 4 + 2;
+      }
+
+      doc.setFontSize(10.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`LR Assignment Summary (${summaryRows.length} LRs)`, 10, curY + 2);
+
+      const drawWatermarkAndFooter = (data) => {
+        doc.setGState(new doc.GState({ opacity: 0.15 }));
+        doc.setFontSize(80);
+        doc.setTextColor(150, 150, 150);
+        doc.setFont('helvetica', 'bold');
+        const companyTitleStr = localStorage.getItem('companyTitle');
+        const defaultWatermark = companyTitleStr === null ? 'FarEye' : (companyTitleStr ? companyTitleStr.split(' ')[0] : '');
+        if (defaultWatermark.trim() !== '') {
+          doc.text(defaultWatermark, (pageWidth - doc.getTextWidth(defaultWatermark)) / 2, pageHeight / 2);
+        }
+        doc.setGState(new doc.GState({ opacity: 1.0 }));
+        doc.setLineWidth(0.5);
+        doc.setDrawColor(200, 200, 200);
+        doc.line(8, pageHeight - 12, pageWidth - 8, pageHeight - 12);
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(100, 100, 100);
+        doc.text('Page ' + data.pageNumber, pageWidth - 8, pageHeight - 8, { align: 'right' });
+      };
+
+      drawLmVehicleSummaryPdfTable(doc, summaryRows, curY + 5, isLandscape, drawWatermarkAndFooter);
+
+      const detailRows = displayData.filter(r => !r.isSubtotal);
+      if (detailRows.length > 0 && visibleColumns.length > 0) {
+        doc.addPage();
+        drawHeader();
+        doc.setFontSize(10.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(15, 23, 42);
+        doc.text(`Detailed DC & Vehicle Assignment Records (${detailRows.length.toLocaleString()} Rows)`, 8, 37);
+
+        autoTable(doc, {
+          head: [visibleColumns.map(col => col.label)],
+          body: detailRows.map(row => visibleColumns.map(col => (row[col.id] !== undefined && row[col.id] !== null ? String(row[col.id]) : ''))),
+          startY: 40,
+          theme: 'grid',
+          styles: { fontSize: visibleColumns.length > 10 ? 5.5 : 7, cellPadding: visibleColumns.length > 10 ? 0.9 : 1.4, textColor: [30, 41, 59], lineColor: [0, 0, 0], lineWidth: 0.1, overflow: 'linebreak' },
+          headStyles: { fillColor: [180, 198, 231], textColor: [15, 23, 42], fontStyle: 'bold', halign: 'center', valign: 'middle' },
+          margin: { left: 6, right: 6, top: 10, bottom: 15 },
+          didDrawPage: drawWatermarkAndFooter
+        });
+      }
+
+      const safePdfTitle = (reportTitle || 'Last_Mile_Vehicle_Assigned').replace(/[^a-z0-9]/gi, '_');
+      doc.save(`GSCSCL_${safePdfTitle}.pdf`);
+      return;
+    }
 
     if (activeReport === 'first-mile-vehicle-registered') {
       const statusFiltered = fmVehicleStatusFilter === 'unused'
@@ -5873,8 +6169,10 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                       disabled={!fmVehicleMasterFile || !fmTransporterMasterFile}
                       onClick={handleProcessFmVehicleFiles}
                       style={{
-                        padding: '14px 40px',
-                        fontSize: '1.1rem',
+                        padding: '14px 24px',
+                        fontSize: 'clamp(0.95rem, 2.8vw, 1.1rem)',
+                        maxWidth: '100%',
+                        whiteSpace: 'normal',
                         opacity: (!fmVehicleMasterFile || !fmTransporterMasterFile) ? 0.5 : 1,
                         cursor: (!fmVehicleMasterFile || !fmTransporterMasterFile) ? 'not-allowed' : 'pointer'
                       }}
@@ -6151,6 +6449,30 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                 </div>
               )}
               
+              {activeReport === 'last-mile-vehicle-assigned' && displayData.length > 0 && (
+                <div className="dashboard-grid" style={{ marginBottom: '24px' }}>
+                  <div className="kpi-card total">
+                    <div className="kpi-title">Total Assigned DCs</div>
+                    <div className="kpi-value">{lmVehicleSummaryStats.totalDcs.toLocaleString()}</div>
+                  </div>
+                  <div className="kpi-card matched">
+                    <div className="kpi-title">Unique LRs (Trips)</div>
+                    <div className="kpi-value">{lmVehicleSummaryStats.allLRs.length.toLocaleString()}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginTop: '4px' }}>
+                      Multi-DC LRs (&gt;1 DC): {lmVehicleSummaryStats.multiDcLrs.toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="kpi-card rate">
+                    <div className="kpi-title">Active Vehicles</div>
+                    <div className="kpi-value">{lmVehicleSummaryStats.uniqueVehicles.toLocaleString()}</div>
+                  </div>
+                  <div className="kpi-card">
+                    <div className="kpi-title">Total Quantity (MT)</div>
+                    <div className="kpi-value">{lmVehicleSummaryStats.totalMt.toFixed(3)}</div>
+                  </div>
+                </div>
+              )}
+
               {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown') && displayData.length > 0 && (
                 <div className="dashboard-grid" style={{ marginBottom: '24px' }}>
                   <div className="glass-panel" onClick={() => setFilterStatus('All')} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '8px', borderLeft: '4px solid #3b82f6', cursor: 'pointer', transition: 'all 0.2s' }} title="Click to filter All Trips">
@@ -6325,7 +6647,76 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                           onChange={setEpodStatusFilter} 
                         />
                       </>
-                    ) : (activeReport === 'last-mile-imei' || activeReport === 'last-mile-vehicle-assigned') ? (
+                    ) : activeReport === 'last-mile-vehicle-assigned' ? (
+                      <>
+                        <MultiSelectDropdown 
+                          placeholder="District" 
+                          options={uniqueDistricts} 
+                          selected={districtFilter} 
+                          onChange={setDistrictFilter} 
+                        />
+                        <MultiSelectDropdown 
+                          placeholder="Transporter" 
+                          options={uniqueTransporters} 
+                          selected={transporterFilter} 
+                          onChange={setTransporterFilter} 
+                        />
+                        <MultiSelectDropdown 
+                          placeholder="Godown" 
+                          options={uniqueGodowns} 
+                          selected={godownFilter} 
+                          onChange={setGodownFilter} 
+                        />
+                        <MultiSelectDropdown 
+                          placeholder="Vehicle" 
+                          options={uniqueVehicles} 
+                          selected={vehicleFilter} 
+                          onChange={setVehicleFilter} 
+                        />
+                        <LRFilterDropdown 
+                          options={uniqueLrNumbers} 
+                          selected={lrNumberFilter} 
+                          onChange={setLrNumberFilter}
+                          lrFilterMode={lrFilterMode}
+                          onModeChange={setLrFilterMode}
+                        />
+                        <MultiSelectDropdown 
+                          placeholder="DC Date" 
+                          options={uniqueDcDates} 
+                          selected={dcDateFilter} 
+                          onChange={setDcDateFilter} 
+                        />
+                        <MultiSelectDropdown 
+                          placeholder="EPOD Status" 
+                          options={uniqueEpodStatuses} 
+                          selected={epodStatusFilter} 
+                          onChange={setEpodStatusFilter} 
+                        />
+                        {(districtFilter || transporterFilter || godownFilter || vehicleFilter || dcDateFilter || epodStatusFilter || lrNumberFilter || lrFilterMode !== 'all' || globalSearchTerm || lrSummarySearch || lmVehicleMinDcs > 1) && (
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => {
+                              setDistrictFilter(null);
+                              setTransporterFilter(null);
+                              setGodownFilter(null);
+                              setVehicleFilter(null);
+                              setDcDateFilter(null);
+                              setEpodStatusFilter(null);
+                              setLrNumberFilter(null);
+                              setLrFilterMode('all');
+                              setGlobalSearchTerm('');
+                              setLrSummarySearch('');
+                              setLmVehicleMinDcs(1);
+                            }}
+                            style={{ padding: '7px 12px', fontSize: '0.82rem', color: '#DC2626', borderColor: 'rgba(220,38,38,0.35)' }}
+                            title="Clear all filters"
+                          >
+                            <RotateCcw size={14} /> Reset Filters
+                          </button>
+                        )}
+                      </>
+                    ) : activeReport === 'last-mile-imei' ? (
                       <>
                         <MultiSelectDropdown 
                           placeholder="DC Date" 
@@ -6339,14 +6730,12 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                           selected={epodStatusFilter} 
                           onChange={setEpodStatusFilter} 
                         />
-                        {activeReport === 'last-mile-imei' && (
-                          <MultiSelectDropdown 
-                              placeholder="IMEI Status" 
-                              options={uniqueImeiStatuses} 
-                              selected={imeiStatusFilter} 
-                              onChange={setImeiStatusFilter} 
-                            />
-                        )}
+                        <MultiSelectDropdown 
+                          placeholder="IMEI Status" 
+                          options={uniqueImeiStatuses} 
+                          selected={imeiStatusFilter} 
+                          onChange={setImeiStatusFilter} 
+                        />
                       </>
                     ) : activeReport === 'first-mile-vehicle-registered' ? (<>
                       <MultiSelectDropdown 
@@ -6546,45 +6935,168 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                 ) : (
                   <>
                     {activeReport === 'last-mile-vehicle-assigned' && (
-                      <div className="summary-cards" style={{ marginBottom: '24px', backgroundColor: 'var(--bg-panel)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)', overflowX: 'auto' }}>
-                        <h3 style={{ margin: '0 0 16px 0', fontSize: '1.1rem', color: 'var(--text-main)' }}>LR Assignment Summary (Top LRs by DCs)</h3>
-                        <table style={{ minWidth: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-                          <thead>
-                            <tr style={{ borderBottom: '2px solid var(--border-color)' }}>
-                              <th style={{ padding: '8px', color: 'var(--text-muted)' }}>LR Number</th>
-                              <th style={{ padding: '8px', color: 'var(--text-muted)' }}>District</th>
-                              <th style={{ padding: '8px', color: 'var(--text-muted)' }}>Transporter</th>
-                              <th style={{ padding: '8px', color: 'var(--text-muted)' }}>Vehicle</th>
-                              <th style={{ padding: '8px', color: 'var(--text-muted)', textAlign: 'right' }}>Assigned DCs</th>
-                              <th style={{ padding: '8px', color: 'var(--text-muted)', textAlign: 'right' }}>Total Qty (MT)</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {(() => {
-                               const summary = {};
-                               displayData.forEach(row => {
-                                   if (!row.lrNumber) return;
-                                   if (!summary[row.lrNumber]) {
-                                       summary[row.lrNumber] = { lrNumber: row.lrNumber, totalDCs: 0, totalMt: 0, transporter: row.transporterName, vehicle: row.vehicleNumberUser, district: row.district };
-                                   }
-                                   summary[row.lrNumber].totalDCs += 1;
-                                   summary[row.lrNumber].totalMt += (row.qtyMt || 0);
-                               });
-                               const topLRs = Object.values(summary).sort((a, b) => b.totalDCs - a.totalDCs).slice(0, 10);
-                               if (topLRs.length === 0) return <tr><td colSpan="6" style={{ padding: '8px', textAlign: 'center' }}>No LR data found</td></tr>;
-                               return topLRs.map(lr => (
-                                 <tr key={lr.lrNumber} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                                   <td style={{ padding: '8px', fontWeight: '500' }}>{lr.lrNumber}</td>
-                                   <td style={{ padding: '8px' }}>{lr.district}</td>
-                                   <td style={{ padding: '8px' }}>{lr.transporter}</td>
-                                   <td style={{ padding: '8px' }}>{lr.vehicle}</td>
-                                   <td style={{ padding: '8px', textAlign: 'right', fontWeight: 'bold', color: 'var(--primary-color)' }}>{lr.totalDCs}</td>
-                                   <td style={{ padding: '8px', textAlign: 'right' }}>{lr.totalMt.toFixed(3)}</td>
-                                 </tr>
-                               ));
-                            })()}
-                          </tbody>
-                        </table>
+                      <div className="summary-cards" style={{ marginBottom: '24px', backgroundColor: 'var(--bg-panel)', padding: 'clamp(12px, 2.5vw, 18px)', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+                          <div>
+                            <h3 style={{ margin: 0, fontSize: '1.08rem', color: 'var(--text-main)' }}>
+                              LR Assignment Summary ({topNLimit === 'all' ? 'All LRs' : `Top ${topNLimit} LRs by DCs`})
+                            </h3>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                              Showing <strong>{lmVehicleSummaryStats.visibleLRs.length}</strong> of <strong>{lmVehicleSummaryStats.filteredLRs.length}</strong> filtered LRs ({lmVehicleSummaryStats.totalDcs.toLocaleString()} Assigned DCs · {lmVehicleSummaryStats.totalMt.toFixed(3)} MT)
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <div style={{ position: 'relative', minWidth: 'min(100%, 200px)' }}>
+                              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                              <input
+                                type="text"
+                                placeholder="Filter LR / Transporter / Vehicle..."
+                                value={lrSummarySearch}
+                                onChange={(e) => setLrSummarySearch(e.target.value)}
+                                style={{
+                                  padding: '6px 10px 6px 30px',
+                                  borderRadius: '6px',
+                                  border: '1px solid var(--border-color)',
+                                  background: 'var(--bg-main)',
+                                  color: 'var(--text-main)',
+                                  fontSize: '0.82rem',
+                                  width: '100%'
+                                }}
+                              />
+                            </div>
+
+                            <select
+                              value={lmVehicleMinDcs}
+                              onChange={(e) => setLmVehicleMinDcs(Number(e.target.value))}
+                              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-main)', color: 'var(--text-main)', fontSize: '0.82rem', width: 'auto' }}
+                              title="Minimum Assigned DCs per LR"
+                            >
+                              <option value={1}>All DCs (1+)</option>
+                              <option value={2}>2+ Assigned DCs</option>
+                              <option value={3}>3+ Assigned DCs</option>
+                              <option value={5}>5+ Assigned DCs</option>
+                            </select>
+
+                            <select
+                              value={topNLimit}
+                              onChange={(e) => setTopNLimit(e.target.value)}
+                              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-main)', color: 'var(--text-main)', fontSize: '0.82rem', width: 'auto' }}
+                              title="Number of LRs to show in preview"
+                            >
+                              <option value={10}>Top 10 LRs</option>
+                              <option value={25}>Top 25 LRs</option>
+                              <option value={50}>Top 50 LRs</option>
+                              <option value="all">All LRs ({lmVehicleSummaryStats.filteredLRs.length})</option>
+                            </select>
+
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={() => {
+                                const rowsToExport = lmVehicleSummaryStats.visibleLRs;
+                                if (rowsToExport.length === 0) return;
+                                const wbSummary = XLSX.utils.book_new();
+                                XLSX.utils.book_append_sheet(wbSummary, buildLmVehicleSummaryExcelSheet(rowsToExport), 'LR Assignment Summary');
+                                XLSX.writeFile(wbSummary, `GSCSCL_LR_Assignment_Summary_${new Date().toISOString().slice(0, 10)}.xlsx`);
+                              }}
+                              disabled={lmVehicleSummaryStats.visibleLRs.length === 0}
+                              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                              title="Download LR Assignment Summary Excel"
+                            >
+                              <FileSpreadsheet size={14} /> Summary Excel
+                            </button>
+
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => {
+                                const rowsToExport = lmVehicleSummaryStats.visibleLRs;
+                                if (rowsToExport.length === 0) return;
+                                const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
+                                const pW = doc.internal.pageSize.getWidth();
+                                const pH = doc.internal.pageSize.getHeight();
+                                const cTitle = localStorage.getItem('companyTitle');
+                                const fTitle = cTitle === null ? 'FarEye Technologies Pvt. Ltd.' : cTitle;
+                                doc.setFontSize(18);
+                                doc.setFont('helvetica', 'bold');
+                                if (fTitle.trim()) doc.text(fTitle, pW / 2, 16, { align: 'center' });
+                                doc.setFontSize(12);
+                                doc.text(`LR Assignment Summary (${rowsToExport.length} LRs)`, pW / 2, 24, { align: 'center' });
+                                const filterText = getLmVehicleActiveFilterText();
+                                let startY = 32;
+                                if (filterText) {
+                                  doc.setFontSize(8);
+                                  doc.setFont('helvetica', 'normal');
+                                  doc.setTextColor(71, 85, 105);
+                                  const wrapped = doc.splitTextToSize(`Filters: ${filterText}`, pW - 20);
+                                  doc.text(wrapped, 10, 29);
+                                  startY = 29 + wrapped.length * 4 + 2;
+                                } else {
+                                  doc.setLineWidth(0.5);
+                                  doc.setDrawColor(200, 200, 200);
+                                  doc.line(10, 28, pW - 10, 28);
+                                }
+                                drawLmVehicleSummaryPdfTable(doc, rowsToExport, startY, true, (d) => {
+                                  doc.setFontSize(9);
+                                  doc.setTextColor(100, 100, 100);
+                                  doc.text(`Page ${d.pageNumber}`, pW - 10, pH - 8, { align: 'right' });
+                                });
+                                doc.save(`GSCSCL_LR_Assignment_Summary_${new Date().toISOString().slice(0, 10)}.pdf`);
+                              }}
+                              disabled={lmVehicleSummaryStats.visibleLRs.length === 0}
+                              style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+                              title="Download LR Assignment Summary PDF"
+                            >
+                              <FileDown size={14} /> Summary PDF
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="table-container" style={{ marginTop: 0 }}>
+                          <div className="table-scroll-hint">
+                            <span>← Swipe horizontally to view all columns →</span>
+                          </div>
+                          <table style={{ minWidth: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
+                            <thead>
+                              <tr style={{ borderBottom: '2px solid var(--border-color)' }}>
+                                <th style={{ padding: '8px', color: 'var(--text-muted)', textAlign: 'center' }}>Sr.</th>
+                                <th style={{ padding: '8px', color: 'var(--text-muted)' }}>LR Number</th>
+                                <th style={{ padding: '8px', color: 'var(--text-muted)' }}>District</th>
+                                <th style={{ padding: '8px', color: 'var(--text-muted)' }}>Transporter</th>
+                                <th style={{ padding: '8px', color: 'var(--text-muted)' }}>Vehicle</th>
+                                <th style={{ padding: '8px', color: 'var(--text-muted)' }}>GSCSCL Godown(s)</th>
+                                <th style={{ padding: '8px', color: 'var(--text-muted)', textAlign: 'right' }}>Assigned DCs</th>
+                                <th style={{ padding: '8px', color: 'var(--text-muted)', textAlign: 'right' }}>Total Qty (MT)</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {lmVehicleSummaryStats.visibleLRs.length === 0 ? (
+                                <tr><td colSpan="8" style={{ padding: '14px', textAlign: 'center', color: 'var(--text-muted)' }}>No LR data matches current filters</td></tr>
+                              ) : (
+                                <>
+                                  {lmVehicleSummaryStats.visibleLRs.map((lr, idx) => (
+                                    <tr key={lr.lrNumber} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                                      <td style={{ padding: '8px', textAlign: 'center', color: 'var(--text-dim)' }}>{idx + 1}</td>
+                                      <td style={{ padding: '8px', fontWeight: '600' }}>{lr.lrNumber}</td>
+                                      <td style={{ padding: '8px' }}>{lr.district}</td>
+                                      <td style={{ padding: '8px' }}>{lr.transporter}</td>
+                                      <td style={{ padding: '8px' }}>{lr.vehicle}</td>
+                                      <td style={{ padding: '8px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>{lr.godownsLabel}</td>
+                                      <td style={{ padding: '8px', textAlign: 'right', fontWeight: 'bold', color: 'var(--primary-color)' }}>{lr.totalDCs}</td>
+                                      <td style={{ padding: '8px', textAlign: 'right' }}>{lr.totalMt.toFixed(3)}</td>
+                                    </tr>
+                                  ))}
+                                  <tr style={{ backgroundColor: 'rgba(255, 91, 0, 0.08)', fontWeight: '700' }}>
+                                    <td colSpan="6" style={{ padding: '8px 10px', textAlign: 'right' }}>Total ({lmVehicleSummaryStats.visibleLRs.length} LRs shown):</td>
+                                    <td style={{ padding: '8px', textAlign: 'right', color: 'var(--primary-color)' }}>{lmVehicleSummaryStats.visibleLRs.reduce((s, r) => s + r.totalDCs, 0)}</td>
+                                    <td style={{ padding: '8px', textAlign: 'right' }}>{lmVehicleSummaryStats.visibleLRs.reduce((s, r) => s + r.totalMt, 0).toFixed(3)}</td>
+                                  </tr>
+                                </>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     )}
                     

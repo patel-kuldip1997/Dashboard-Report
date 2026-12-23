@@ -2054,6 +2054,13 @@ tr.data-row:hover td {
 }
 
 @media (max-width: 540px) {
+  .btn-primary,
+  .btn-secondary,
+  .status-badge {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
   .dashboard-grid,
   .studio-modules-grid,
   .responsive-cards-grid,

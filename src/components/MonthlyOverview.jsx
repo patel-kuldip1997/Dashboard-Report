@@ -1256,17 +1256,17 @@ export default function MonthlyOverview({ reportData = {}, onNavigateReport }) {
       </div>
 
       {/* Active Data Sources Status Strip */}
-      <div className="glass-panel" style={{ padding: '12px 18px', display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', fontSize: '0.8rem' }}>
+      <div className="glass-panel" style={{ padding: '12px 18px', display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between', minWidth: 0 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', fontSize: '0.8rem', minWidth: 0, maxWidth: '100%' }}>
           <span style={{ fontWeight: '700', color: 'var(--text-main)' }}>Active Feeds:</span>
-          <span className={`status-badge ${hasFmData ? 'status-success' : 'status-pending'}`}>
+          <span className={`status-badge ${hasFmData ? 'status-success' : 'status-pending'}`} style={{ whiteSpace: 'normal', maxWidth: '100%', wordBreak: 'break-word', lineHeight: 1.35 }}>
             First Mile ({activeFmSource.replace(/-/g, ' ')}): {hasFmData ? `${fmRawRows.length.toLocaleString()} rows · ${sourceOrigin[activeFmSource]}` : 'Not Loaded'}
           </span>
-          <span className={`status-badge ${hasLmData ? 'status-success' : 'status-pending'}`}>
+          <span className={`status-badge ${hasLmData ? 'status-success' : 'status-pending'}`} style={{ whiteSpace: 'normal', maxWidth: '100%', wordBreak: 'break-word', lineHeight: 1.35 }}>
             Last Mile EPOD: {hasLmData ? `${lmRawRows.length.toLocaleString()} rows · ${sourceOrigin['last-mile-epod']}` : 'Not Loaded'}
           </span>
           {fmFleetRows.length > 0 && (
-            <span className="status-badge" style={{ background: 'rgba(59,130,246,0.12)', color: '#1D4ED8', border: '1px solid rgba(59,130,246,0.28)' }}>
+            <span className="status-badge" style={{ background: 'rgba(59,130,246,0.12)', color: '#1D4ED8', border: '1px solid rgba(59,130,246,0.28)', whiteSpace: 'normal', maxWidth: '100%', wordBreak: 'break-word', lineHeight: 1.35 }}>
               Fleet Master: {fmFleetRows.length.toLocaleString()} mappings linked
             </span>
           )}

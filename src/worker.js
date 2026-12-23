@@ -2414,11 +2414,17 @@ self.onmessage = async (e) => {
 
          let epodStatus = getVal(row, 'EPOD Status') || '(Blanks)';
          var district = getVal(row, 'District', 'TP District', 'Godown District') || '';
+         const dcDateVal = formatExcelDate(getVal(row, 'DC Creation Date') || '');
+         if (district) uniqueDistricts.add(String(district).trim());
+         if (dcDateVal) uniqueDcDates.add(dcDateVal);
          if (epodStatus) uniqueEpodStatuses.add(epodStatus);
+         if (lrNoStr && lrNoStr !== '0' && lrNoStr !== '-' && !lrNoStr.toLowerCase().includes('blank')) {
+            uniqueLrNumbers.add(lrNoStr);
+         }
 
          processed.push({ ...row, ...extractDynamicColumns(row),
             refNo: refNoStr,
-            dcCreationDate: formatExcelDate(getVal(row, 'DC Creation Date') || ''),
+            dcCreationDate: dcDateVal,
             createdAt: getVal(row, 'Created At') || '',
             district: district,
             lrNumber: lrNoStr,
