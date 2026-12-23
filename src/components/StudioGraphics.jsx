@@ -19,7 +19,8 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   Route,
-  Cpu
+  Cpu,
+  Activity
 } from 'lucide-react';
 import { APP_VERSION, APP_NAME } from '../version';
 
@@ -299,10 +300,18 @@ const REPORT_MODULES = [
   {
     id: 'last-mile-commodity',
     title: 'Last Mile Commodity Wise',
-    desc: 'Bag/tin/carton weight reconciliations and FPS-level commodity delivery breakdowns.',
+    desc: 'Bag/tin/carton/pouch weight reconciliations and FPS-level commodity delivery breakdowns.',
     category: 'lastMile',
     categoryLabel: 'Last Mile',
     icon: FileSpreadsheet
+  },
+  {
+    id: 'last-mile-insight',
+    title: 'Last Mile Insight',
+    desc: 'Executive EPOD %, Aadhaar Verified Members, Godown/FPS Geofence Radius & LR-wise DC Command Center.',
+    category: 'lastMile',
+    categoryLabel: 'Last Mile',
+    icon: Activity
   },
   {
     id: 'godown-to-miller',

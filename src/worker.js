@@ -334,7 +334,15 @@ self.onmessage = async (e) => {
                 isValid = false;
                 expectedColumns = 'Branch, Branch Code, Field Executive, Date, Time, IP Address, Activity Type, User Agent';
             }
-        } else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') {
+        } else if (activeReport === 'last-mile-insight') {
+         const cleanH = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+         const hasRef = headers.some(h => ['referencenumber', 'deliverychallannumber', 'dcno', 'referenceno'].includes(cleanH(h)));
+         const hasDistOrGodown = headers.some(h => ['district', 'gscsclgodown', 'godown', 'fpsname', 'fpsid'].includes(cleanH(h)));
+         if (!hasRef || !hasDistOrGodown) {
+           isValid = false;
+           expectedColumns = 'Reference Number, District, GSCSCL Godown, FPS Name, LR Number, EPOD Status';
+         }
+       } else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') {
             // Very lenient validation for EPOD photo analysis & Image Gallery
             isValid = true;
         } else {
@@ -465,6 +473,14 @@ self.onmessage = async (e) => {
          if (!hasBranchOrUser || !hasDateOrActivity) {
            isValid = false;
            expectedColumns = 'Branch, Branch Code, Field Executive, Date, Time, IP Address, Activity Type, User Agent';
+         }
+       } else if (activeReport === 'last-mile-insight') {
+         const cleanH = s => String(s || '').toLowerCase().replace(/[\s_]+/g, '');
+         const hasRef = headers.some(h => ['referencenumber', 'deliverychallannumber', 'dcno', 'referenceno'].includes(cleanH(h)));
+         const hasDistOrGodown = headers.some(h => ['district', 'gscsclgodown', 'godown', 'fpsname', 'fpsid'].includes(cleanH(h)));
+         if (!hasRef || !hasDistOrGodown) {
+           isValid = false;
+           expectedColumns = 'Reference Number, District, GSCSCL Godown, FPS Name, LR Number, EPOD Status';
          }
        } else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') {
          isValid = true;
@@ -843,7 +859,7 @@ self.onmessage = async (e) => {
                   let timeStr = String(timeVal).trim();
                   if (timeStr.includes(':')) {
                      hrs = parseInt(timeStr.split(':')[0], 10);
-                  } else {
+          } else {
                      hrs = parseInt(parseFloat(timeStr), 10);
                   }
               }
@@ -1074,7 +1090,7 @@ self.onmessage = async (e) => {
            if (cache.mins !== null) {
                if (isNaN(r.actualTime)) {
                    status = 'N/A (No Actual Time)';
-               } else {
+       } else {
                    let diff = r.actualTime - cache.mins;
                    if (diff > 15) status = 'Delay';
                    else if (diff < -15) status = 'Early';
@@ -1709,6 +1725,324 @@ self.onmessage = async (e) => {
       return;
     }
 
+    if (activeReport === 'last-mile-insight') {
+      const totalRows = jsonData.length;
+      const keySet = new Set([...(firstHeadersRaw || []).map(h => String(h || '').trim()), ...Object.keys(jsonData[0] || {})]);
+      const allKeys = Array.from(keySet).filter(k => k && !k.startsWith('__EMPTY'));
+      const cleanHdr = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      const findKey = (...candidates) => {
+        for (const c of candidates) {
+          const tc = cleanHdr(c);
+          const match = allKeys.find(k => cleanHdr(k) === tc);
+          if (match) return match;
+        }
+        return null;
+      };
+
+      const cleanCell = (val) => {
+        if (val === undefined || val === null) return '';
+        let s = String(val).trim();
+        if (s.startsWith('="') && s.endsWith('"')) s = s.slice(2, -1);
+        else if (s.startsWith('=') && s.length > 1) s = s.slice(1).replace(/^"|"$/g, '');
+        if (!s || s === 'NaN' || s === 'null' || s === 'undefined' || s === 'NaT') return '';
+        return s.trim();
+      };
+
+      const parseNum = (val) => {
+        if (val === undefined || val === null || val === '') return null;
+        if (typeof val === 'number') return isNaN(val) ? null : val;
+        const s = cleanCell(val);
+        if (!s) return null;
+        const n = parseFloat(s);
+        return isNaN(n) ? null : n;
+      };
+
+      const toTimeStr = (val) => {
+        if (val === undefined || val === null || val === '' || val === 'NaT') return '';
+        if (typeof val === 'number') {
+          const parsed = XLSX.SSF.parse_date_code(val);
+          if (parsed) return `${String(parsed.H || 0).padStart(2, '0')}:${String(parsed.M || 0).padStart(2, '0')}`;
+        }
+        const s = cleanCell(val);
+        const m = s.match(/(\d{1,2}:\d{2})/);
+        if (m) return m[1].padStart(5, '0');
+        return s.slice(0, 16);
+      };
+
+      const toDateStr = (val) => {
+        if (!val || val === 'NaT') return '';
+        if (typeof val === 'number') {
+          const p = XLSX.SSF.parse_date_code(val);
+          if (p && p.y) return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+        }
+        const s = cleanCell(val);
+        const iso = s.match(/(\d{4}-\d{2}-\d{2})/);
+        if (iso) return iso[1];
+        return s.split(' ')[0] || '';
+      };
+
+      const toMins = (hhmm) => {
+        if (!hhmm || !hhmm.includes(':')) return null;
+        const [h, m] = hhmm.split(':').map(Number);
+        return isNaN(h) || isNaN(m) ? null : h * 60 + m;
+      };
+
+      const kRef = findKey('Reference Number', 'Delivery Challan Number', 'DC No', 'Reference No');
+      const kDist = findKey('District', 'TP District', 'Godown District');
+      const kGodown = findKey('GSCSCL Godown', 'Godown Name', 'Godown', 'Destination Godown');
+      const kFps = findKey('FPS Name');
+      const kFpsId = findKey('FPS ID', 'FPS id');
+      const kAreaId = findKey('Area ID/FPS Name', 'FPS Area ID', 'Area ID');
+      const kFpsPh = findKey('FPS Phone Number', 'FPS Phone');
+      const kDrvPh = findKey('Driver Phone Number', 'Driver Phone', 'Transporter Phone');
+      const kMon = findKey('DC Month', 'dc_month', 'Month');
+      const kYr = findKey('DC Year', 'dc_year', 'Year');
+      const kTrans = findKey('Transporter Name', 'Transporter', 'DSD Transporter Name');
+      const kVeh = findKey('Vehicle Number User', 'Vehicle Number', 'Vehicle No');
+      const kLr = findKey('LR Number', 'LR No', 'LR');
+      const kQtyTon = findKey('Total DC Qty (Ton)', 'Total DC Qty(Ton)');
+      const kQtyKg = findKey('Total DC Qty(Kg)', 'Total DC Qty');
+      const kFlow = findKey('Current Flow', 'Flow');
+      const kStatus = findKey('Current Status', 'Trip Status', 'Status');
+      const kEpod = findKey('EPOD Status', 'EPOD status');
+      const kCreated = findKey('Created At', 'DC Creation Date');
+      const kAssign = findKey('Vehicle Assign Date Time');
+      const kStart = findKey('Trip start date and time', 'time_of_start_trip', 'Start Trip Time');
+      const kDeliv = findKey('update_deliver_date_time1', 'delivered_date_time', 'Time of Delivery');
+      const kEnd = findKey('trip_end_datetime', 'Time of end trip');
+      const kDestKm = findKey('Destination Aerial Distance');
+      const kFpsRad = findKey('FPS Radius');
+      const kGdKm = findKey('Godown Aerial Distance');
+      const kGdRad = findKey('Godown Radius');
+      const kImeiS = findKey('IMEI At Start', 'Start IMEI');
+      const kImeiE = findKey('IMEI At End', 'End IMEI');
+      const kLogin = findKey('Truck User Login Status');
+      const kMembers = findKey('Verified Members Count', 'Verified Member Count');
+      const kStartImg = findKey('Start Trip Image', 'Start Trip Photo');
+      const kEpodImg = findKey('EPOD Image', 'End Trip Photo');
+      const kEpodSig = findKey('EPOD Signature');
+      const kSchMaster = findKey('Scheme Master Name', 'Scheme name', 'Scheme key/Name');
+      const kComm = findKey('Commodity Name', 'Commodity');
+      const kBags = findKey('No. of Bags/ Tin/Carton/Pouch', 'No. of Bags');
+      const kBagWt = findKey('Bag/Tin/Carton/Pouch weight (in Kg)', 'Bag weight');
+
+      const rawDcs = [];
+      let cur = null;
+      let lastPctTime = Date.now();
+      const uniqueDistricts = new Set();
+      const uniqueDcDates = new Set();
+
+      const finalizeDc = (d) => {
+        const schList = Array.from(d.schSet);
+        const commEntries = Array.from(d.commMap.values());
+        const topItems = commEntries.slice(0, 4).map(c => c.name + (c.kg ? ` ${Math.round(c.kg)}kg` : '')).join(', ');
+        const itemsSummary = topItems + (commEntries.length > 4 ? ` +${commEntries.length - 4} more` : '');
+
+        const cM = toMins(d.createdAt);
+        const aM = toMins(d.assignTime);
+        const sM = toMins(d.startTime);
+        const dlM = toMins(d.deliveryTime);
+        const assignLagMins = (cM !== null && aM !== null && aM >= cM) ? (aM - cM) : null;
+        const transitMins = (sM !== null && dlM !== null && dlM >= sM) ? (dlM - sM) : null;
+
+        const isDelivered = d.epodStatus.toUpperCase() === 'DELIVERED';
+        const stage = isDelivered
+          ? 'DELIVERED'
+          : (!d.vehicle || d.flow === 'LM-Transporter' || d.curStatus === 'UNASSIGNED')
+            ? 'UNASSIGNED'
+            : (!d.startTime && !d.lrNumber)
+              ? 'START_PENDING'
+              : (d.curStatus.toLowerCase().startsWith('check_geofence_del'))
+                ? 'AT_FPS_GEOFENCE'
+                : 'IN_TRANSIT';
+
+        let godownGeo = 'PENDING';
+        if (d.godownKm !== null && d.godownRadiusKm !== null) {
+          godownGeo = d.godownKm <= d.godownRadiusKm ? 'PASS' : 'OUTSIDE';
+        } else if (d.startTime) {
+          godownGeo = 'NO_GPS';
+        }
+
+        let fpsGeo = 'PENDING';
+        if (d.destKm !== null && d.fpsRadiusKm !== null) {
+          fpsGeo = d.destKm <= d.fpsRadiusKm ? 'PASS' : 'OUTSIDE';
+        }
+
+        const wideRadius = (d.fpsRadiusKm !== null && d.fpsRadiusKm > 0.5) || (d.godownRadiusKm !== null && d.godownRadiusKm > 0.5);
+        const flags = [];
+        if (stage === 'UNASSIGNED') flags.push('No Vehicle Assigned');
+        if (stage === 'START_PENDING') flags.push(d.curStatus === 'check_geofence_org' ? 'At Godown Geofence' : 'Trip Start Pending');
+        if (godownGeo === 'OUTSIDE') flags.push('Outside Godown Radius');
+        if (fpsGeo === 'OUTSIDE') flags.push('Outside FPS Radius');
+        if (stage === 'AT_FPS_GEOFENCE' && fpsGeo !== 'OUTSIDE') flags.push('FPS Geofence Check');
+        if (d.flow === 'Trip Closure' && !d.endTime) flags.push('Trip Closure Pending');
+        if (d.vehicle && !d.loginOk) flags.push('Driver Login NO');
+        if (stage === 'DELIVERED' && d.verifiedMembers <= 0) flags.push('0 Verified Members');
+        if (wideRadius) flags.push('Wide Radius Config (>0.5km)');
+
+        rawDcs.push({
+          id: d.refNo,
+          refNo: d.refNo,
+          district: d.district,
+          godown: d.godown,
+          fpsName: d.fpsName,
+          fpsId: d.fpsId,
+          areaId: d.areaId,
+          fpsPhone: d.fpsPhone,
+          driverPhone: d.driverPhone,
+          monYr: d.monYr,
+          dcDate: d.dcDate,
+          transporter: d.transporter,
+          vehicle: d.vehicle,
+          lrNumber: d.lrNumber,
+          qtyMt: d.qtyMt,
+          flow: d.flow,
+          curStatus: d.curStatus,
+          epodStatus: d.epodStatus,
+          createdAt: d.createdAt,
+          assignTime: d.assignTime,
+          startTime: d.startTime,
+          deliveryTime: d.deliveryTime,
+          endTime: d.endTime,
+          assignLagMins,
+          transitMins,
+          destKm: d.destKm,
+          fpsRadiusKm: d.fpsRadiusKm,
+          godownKm: d.godownKm,
+          godownRadiusKm: d.godownRadiusKm,
+          godownGeo,
+          fpsGeo,
+          wideRadius,
+          imeiOk: d.imeiOk,
+          loginOk: d.loginOk,
+          verifiedMembers: d.verifiedMembers,
+          proofCount: d.proofCount,
+          schemes: schList,
+          schemeMt: [
+            Number(d.schMt.PDS.toFixed(3)),
+            Number(d.schMt.ICDS.toFixed(3)),
+            Number(d.schMt.MDM.toFixed(3))
+          ],
+          commodities: commEntries,
+          itemsSummary,
+          stage,
+          flags
+        });
+      };
+
+      for (let i = 0; i < totalRows; i++) {
+        const row = jsonData[i];
+        const ref = kRef ? cleanCell(row[kRef]) : '';
+        if (ref) {
+          if (cur) finalizeDc(cur);
+          const dist = kDist ? cleanCell(row[kDist]).toUpperCase() : 'UNKNOWN';
+          const dcDate = kCreated ? toDateStr(row[kCreated]) : '';
+          if (dist && dist !== 'UNKNOWN') uniqueDistricts.add(dist);
+          if (dcDate) uniqueDcDates.add(dcDate);
+
+          const rawTon = kQtyTon ? parseNum(row[kQtyTon]) : null;
+          const rawKg = kQtyKg ? parseNum(row[kQtyKg]) : null;
+          const qtyMt = rawTon !== null ? Number(rawTon.toFixed(3)) : (rawKg !== null ? Number((rawKg / 1000).toFixed(3)) : 0);
+
+          const imeiS = kImeiS ? cleanCell(row[kImeiS]) : '';
+          const imeiE = kImeiE ? cleanCell(row[kImeiE]) : '';
+          const imeiOk = Boolean(imeiS && (!imeiE || imeiS === imeiE));
+          const loginVal = kLogin ? cleanCell(row[kLogin]).toUpperCase() : '';
+          const loginOk = loginVal === 'USER EXISTS' || loginVal === 'YES';
+          const memVal = kMembers ? parseNum(row[kMembers]) : 0;
+
+          const pCheck = (k) => {
+            if (!k) return false;
+            const v = cleanCell(row[k]);
+            return v.toUpperCase() === 'YES' || v.toLowerCase().startsWith('http');
+          };
+          const proofCount = [kStartImg, kEpodImg, kEpodSig].filter(pCheck).length;
+
+          const dKm = kDestKm ? parseNum(row[kDestKm]) : null;
+          const fRad = kFpsRad ? parseNum(row[kFpsRad]) : null;
+          const gKm = kGdKm ? parseNum(row[kGdKm]) : null;
+          const gRad = kGdRad ? parseNum(row[kGdRad]) : null;
+          const mStr = kMon ? cleanCell(row[kMon]) : '';
+          const yStr = kYr ? cleanCell(row[kYr]) : '';
+
+          cur = {
+            refNo: ref,
+            district: dist,
+            godown: kGodown ? cleanCell(row[kGodown]) : '-',
+            fpsName: kFps ? cleanCell(row[kFps]) : '-',
+            fpsId: kFpsId ? cleanCell(row[kFpsId]) : '',
+            areaId: kAreaId ? cleanCell(row[kAreaId]) : '',
+            fpsPhone: kFpsPh ? cleanCell(row[kFpsPh]) : '',
+            driverPhone: kDrvPh ? cleanCell(row[kDrvPh]) : '',
+            monYr: (mStr && yStr) ? `${mStr}/${yStr}` : (mStr || yStr || ''),
+            dcDate,
+            transporter: kTrans ? cleanCell(row[kTrans]) : '',
+            vehicle: kVeh ? cleanCell(row[kVeh]) : '',
+            lrNumber: kLr ? cleanCell(row[kLr]) : '',
+            qtyMt,
+            flow: kFlow ? cleanCell(row[kFlow]) : '',
+            curStatus: kStatus ? cleanCell(row[kStatus]) : '',
+            epodStatus: (kEpod ? cleanCell(row[kEpod]) : '') || 'Pending',
+            createdAt: kCreated ? toTimeStr(row[kCreated]) : '',
+            assignTime: kAssign ? toTimeStr(row[kAssign]) : '',
+            startTime: kStart ? toTimeStr(row[kStart]) : '',
+            deliveryTime: kDeliv ? toTimeStr(row[kDeliv]) : '',
+            endTime: kEnd ? toTimeStr(row[kEnd]) : '',
+            destKm: dKm !== null ? Number(dKm.toFixed(3)) : null,
+            fpsRadiusKm: fRad !== null ? Number(fRad.toFixed(3)) : null,
+            godownKm: gKm !== null ? Number(gKm.toFixed(3)) : null,
+            godownRadiusKm: gRad !== null ? Number(gRad.toFixed(3)) : null,
+            imeiOk,
+            loginOk,
+            verifiedMembers: memVal ? Math.round(memVal) : 0,
+            proofCount,
+            schSet: new Set(),
+            schMt: { PDS: 0, ICDS: 0, MDM: 0 },
+            commMap: new Map()
+          };
+        }
+
+        if (cur) {
+          const sch = kSchMaster ? cleanCell(row[kSchMaster]).toUpperCase() : '';
+          const normSch = sch.includes('ICDS') ? 'ICDS' : (sch.includes('MDM') || sch.includes('POSHAN') ? 'MDM' : (sch ? 'PDS' : ''));
+          const comm = kComm ? cleanCell(row[kComm]) : '';
+          const bags = (kBags ? parseNum(row[kBags]) : null) || 0;
+          const wt = (kBagWt ? parseNum(row[kBagWt]) : null) || 0;
+          const kg = bags * wt;
+          if (normSch) {
+            cur.schSet.add(normSch);
+            cur.schMt[normSch] += kg / 1000;
+          }
+          if (comm) {
+            const cKey = `${normSch || 'OTHER'}||${comm}`;
+            const prev = cur.commMap.get(cKey) || { name: comm, scheme: normSch || 'OTHER', bags: 0, kg: 0 };
+            prev.bags += bags;
+            prev.kg += kg;
+            cur.commMap.set(cKey, prev);
+          }
+        }
+
+        if (i % 1000 === 0 && Date.now() - lastPctTime > 200) {
+          lastPctTime = Date.now();
+          const percent = 60 + Math.round((i / Math.max(totalRows, 1)) * 38);
+          self.postMessage({ type: 'progress', percent, message: `Processing Last Mile Insights (${i.toLocaleString()} of ${totalRows.toLocaleString()} rows)...` });
+        }
+      }
+      if (cur) finalizeDc(cur);
+
+      self.postMessage({ type: 'progress', percent: 99, message: 'Finalizing Last Mile Insight Dashboard...' });
+      self.postMessage({
+        type: 'success',
+        data: rawDcs,
+        filters: {
+          uniqueDistricts: Array.from(uniqueDistricts).sort(),
+          uniqueTpDates: Array.from(uniqueDcDates).sort()
+        }
+      });
+      return;
+    }
+
 
 
     let lmDist = '';
@@ -1780,7 +2114,7 @@ self.onmessage = async (e) => {
                  const prev = processed[processed.length - 1];
                  if (prev.dcNo) {
                      prev.dcNo += ', ' + currentDcNo;
-                 } else {
+         } else {
                      prev.dcNo = currentDcNo;
                  }
              }
@@ -1826,7 +2160,7 @@ self.onmessage = async (e) => {
                  if (diffHours > penaltyHours) {
                      const extraHours = Math.ceil(diffHours - penaltyHours);
                      finalPenalty = extraHours * 2000;
-                 } else {
+         } else {
                      finalPenalty = 0;
                  }
              }
@@ -1837,13 +2171,13 @@ self.onmessage = async (e) => {
                 if (dEnd < dStart) {
                    totalTime = 'Time Error';
                    finalPenalty = 'Time Error';
-                } else {
+        } else {
                    const diffHours = (dEnd.getTime() - dStart.getTime()) / (1000 * 60 * 60);
                    totalTime = diffHours;
                    if (diffHours > penaltyHours) {
                        const extraHours = Math.ceil(diffHours - penaltyHours);
                        finalPenalty = extraHours * 2000;
-                   } else {
+           } else {
                        finalPenalty = 0;
                    }
                 }
@@ -2124,7 +2458,7 @@ self.onmessage = async (e) => {
             if (!isActiveTrip && !isClosedTrip) {
                if (isComplete) {
                   isClosedTrip = 1;
-               } else {
+       } else {
                   isActiveTrip = 1;
                }
             }

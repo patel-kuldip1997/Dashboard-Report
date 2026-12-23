@@ -17,6 +17,7 @@ const reportNames = {
   'weighbridge-report': 'Weighbridge Report',
   'penalty-epod': 'Last Mile EPOD Penalty',
   'last-mile-commodity': 'Last Mile Commodity Wise',
+  'last-mile-insight': 'Last Mile Insight',
   'ro-allocation-dsm': 'RO Allocation',
   'epod-photo-analysis': 'EPOD Photo Analysis',
   'image-gallery': 'Image Gallery'
