@@ -1101,15 +1101,14 @@ export default function FirstMileVehicleRegistered({
           </div>
 
           {statusFilteredRecords.length > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '12px', padding: '0 4px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            <div className="pagination-bar">
+              <div className="pagination-info">
+                <span>
                   Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, statusFilteredRecords.length)} of {statusFilteredRecords.length} mappings
                 </span>
                 <select
                   value={itemsPerPage}
                   onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                  style={{ padding: '6px', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--bg-main)', color: 'var(--text-main)', outline: 'none' }}
                 >
                   <option value={50}>50 per page</option>
                   <option value={100}>100 per page</option>
@@ -1117,7 +1116,7 @@ export default function FirstMileVehicleRegistered({
                   <option value={1000}>1000 per page</option>
                 </select>
               </div>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div className="pagination-controls">
                 <button
                   className="btn-secondary"
                   disabled={currentPage === 1}
@@ -1126,7 +1125,7 @@ export default function FirstMileVehicleRegistered({
                 >
                   Previous
                 </button>
-                <span style={{ margin: '0 8px', color: 'var(--text-main)', fontSize: '0.95rem', fontWeight: '500' }}>
+                <span className="pagination-page-label">
                   Page {currentPage} of {totalDetailPages}
                 </span>
                 <button

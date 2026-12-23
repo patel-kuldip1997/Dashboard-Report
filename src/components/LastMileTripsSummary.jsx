@@ -105,9 +105,9 @@ export default function LastMileTripsSummary({ data, calculateLastMileGodownTrip
         </div>
 
         {setLrFilterMode && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', maxWidth: '100%' }}>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: '500' }}>LR Filter:</span>
-            <div style={{ display: 'inline-flex', background: 'var(--bg-main)', padding: '2px', borderRadius: '6px', border: '1px solid var(--border-color)', gap: '2px' }}>
+            <div style={{ display: 'inline-flex', flexWrap: 'wrap', background: 'var(--bg-main)', padding: '2px', borderRadius: '6px', border: '1px solid var(--border-color)', gap: '2px', maxWidth: '100%' }}>
               <button
                 type="button"
                 onClick={() => setLrFilterMode('all')}
@@ -162,7 +162,7 @@ export default function LastMileTripsSummary({ data, calculateLastMileGodownTrip
           </div>
         )}
 
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: '1 1 200px', minWidth: 0, maxWidth: '320px' }}>
           <Search size={15} style={{ position: 'absolute', left: '10px', color: 'var(--text-muted)' }} />
           <input
             type="text"

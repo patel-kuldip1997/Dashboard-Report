@@ -864,27 +864,22 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
     const endIdx = Math.min(currentPage * pageSize, filteredItems.length);
 
     return (
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
-        padding: '10px 18px',
-        backgroundColor: 'var(--bg-panel)',
-        borderRadius: '10px',
-        border: '1px solid var(--border-color)',
-        marginBottom: isBottom ? '24px' : '16px',
-        marginTop: isBottom ? '20px' : '0',
-        boxShadow: '0 1px 4px rgba(0,0,0,0.02)'
-      }}>
+      <div
+        className="pagination-bar"
+        style={{
+          marginBottom: isBottom ? '24px' : '16px',
+          marginTop: isBottom ? '20px' : '0'
+        }}
+      >
         {/* Left: Summary */}
-        <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-          Showing <strong style={{ color: 'var(--text-main)' }}>{startIdx.toLocaleString()}</strong> – <strong style={{ color: 'var(--text-main)' }}>{endIdx.toLocaleString()}</strong> of <strong style={{ color: 'var(--text-main)' }}>{filteredItems.length.toLocaleString()}</strong> trips
+        <div className="pagination-info">
+          <span>
+            Showing <strong style={{ color: 'var(--text-main)' }}>{startIdx.toLocaleString()}</strong> – <strong style={{ color: 'var(--text-main)' }}>{endIdx.toLocaleString()}</strong> of <strong style={{ color: 'var(--text-main)' }}>{filteredItems.length.toLocaleString()}</strong> trips
+          </span>
         </div>
 
         {/* Center: Quick Pagination Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div className="pagination-controls">
           <button
             className="btn-secondary"
             onClick={() => setCurrentPage(1)}
@@ -899,12 +894,12 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
             className="btn-secondary"
             onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', opacity: currentPage === 1 ? 0.4 : 1 }}
+            style={{ padding: '6px 12px', fontSize: '0.8rem', opacity: currentPage === 1 ? 0.4 : 1 }}
           >
             <ChevronLeft size={16} /> Prev
           </button>
 
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-main)', margin: '0 8px', fontWeight: '600' }}>
+          <span className="pagination-page-label">
             Page {currentPage} of {totalPages}
           </span>
 
@@ -912,7 +907,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
             className="btn-secondary"
             onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', opacity: currentPage === totalPages ? 0.4 : 1 }}
+            style={{ padding: '6px 12px', fontSize: '0.8rem', opacity: currentPage === totalPages ? 0.4 : 1 }}
           >
             Next <ChevronRight size={16} />
           </button>
@@ -929,21 +924,12 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
         </div>
 
         {/* Right: Page Size Selector & View Density */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="pagination-extra">
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Page Size:</span>
             <select
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
-              style={{
-                padding: '4px 8px',
-                borderRadius: '6px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-panel)',
-                color: 'var(--text-main)',
-                fontSize: '0.82rem',
-                cursor: 'pointer'
-              }}
             >
               <option value={24}>24</option>
               <option value={48}>48</option>
@@ -953,7 +939,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
           </div>
 
           {viewMode === 'grid' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', borderLeft: '1px solid var(--border-color)', paddingLeft: '10px' }}>
+            <div className="pagination-density">
               <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Density:</span>
               <button
                 onClick={() => setCardDensity('compact')}
@@ -1623,7 +1609,9 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
           marginBottom: '16px',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center'
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '10px'
         }}>
           <span style={{ fontSize: '0.9rem', color: 'var(--text-main)', fontWeight: '500' }}>
             <span style={{ color: 'var(--accent-primary, #6366f1)', fontWeight: 'bold' }}>{selectedIds.size.toLocaleString()}</span> records selected for export. When you click "Download PDF", only these selected trips will be included in the official PDF report.
@@ -1905,13 +1893,10 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
 
       {/* View Mode 2: Table Analysis View */}
       {viewMode === 'table' && filteredItems.length > 0 && (
-        <div style={{
-          backgroundColor: 'var(--bg-panel)',
-          borderRadius: '12px',
-          border: '1px solid var(--border-color)',
-          overflow: 'hidden',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.03)'
-        }}>
+        <div className="table-container" style={{ marginTop: 0 }}>
+          <div className="table-scroll-hint">
+            <span>← Swipe horizontally to view all columns →</span>
+          </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
               <thead>
@@ -2059,17 +2044,19 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
           >
             {/* Modal Header */}
             <div style={{
-              padding: '12px 20px',
+              padding: '12px 16px',
               borderBottom: '1px solid var(--border-color)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px',
               flexShrink: 0,
               backgroundColor: 'var(--bg-panel-hover, #f8fafc)'
             }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-main)' }}>
+              <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h3 style={{ margin: 0, fontSize: 'clamp(0.96rem, 2.5vw, 1.15rem)', fontWeight: '800', color: 'var(--text-main)' }}>
                     Trip Inspection: {previewTrip.vehicle || 'N/A'}
                   </h3>
                   <span style={{ fontSize: '0.8rem', padding: '2px 8px', borderRadius: '6px', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--accent-primary, #6366f1)', fontWeight: '700' }}>
@@ -2081,7 +2068,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flexShrink: 0 }}>
                 <button
                   onClick={() => {
                     toggleSelect(previewTrip._uid);

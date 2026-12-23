@@ -687,7 +687,7 @@ export default function LastMileMissingGodowns({
       <div className="glass-panel" style={{ padding: '14px 18px', marginBottom: '16px', display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
         
         {/* Left: View Filter Tabs */}
-        <div style={{ display: 'flex', gap: '6px', background: 'rgba(0,0,0,0.15)', padding: '3px', borderRadius: '8px' }}>
+        <div className="report-tabs" style={{ gap: '6px', background: 'rgba(0,0,0,0.15)', padding: '3px', borderRadius: '8px', marginBottom: 0, borderBottom: 'none' }}>
           <button 
             type="button"
             onClick={() => setViewFilter('missing')}
@@ -775,7 +775,7 @@ export default function LastMileMissingGodowns({
         </div>
 
         {/* Right: Master Upload & Exports */}
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           <input 
             type="file"
             ref={fileInputRef}
@@ -894,7 +894,7 @@ export default function LastMileMissingGodowns({
       </div>
 
       {/* Bottom Summary Bar */}
-      <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+      <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '8px 12px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
         <div>
           Showing <strong>{displayRows.length}</strong> of <strong>{viewFilter === 'missing' ? missingList.length : (viewFilter === 'matched' ? matchedList.length : (viewFilter === 'unmatched_report' ? unmatchedReportList.length : allList.length))}</strong> godowns
           {selectedDistrict !== 'All' && <span> in <strong>{selectedDistrict}</strong></span>}

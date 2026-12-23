@@ -765,7 +765,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
                 Click any column header to sort • Click any district row to inspect daily calendar, IPs &amp; detailed logs
               </p>
             </div>
-            <div style={{ display: 'flex', gap: '8px', fontSize: '0.78rem' }}>
+            <div style={{ display: 'flex', gap: '8px', fontSize: '0.78rem', flexWrap: 'wrap' }}>
               <span style={{ padding: '4px 10px', borderRadius: '999px', ...TIER_STYLES.Regular, border: `1px solid ${TIER_STYLES.Regular.border}`, fontWeight: '600' }}>Regular &gt;=75%</span>
               <span style={{ padding: '4px 10px', borderRadius: '999px', ...TIER_STYLES.Moderate, border: `1px solid ${TIER_STYLES.Moderate.border}`, fontWeight: '600' }}>Moderate 45–74%</span>
               <span style={{ padding: '4px 10px', borderRadius: '999px', ...TIER_STYLES.Irregular, border: `1px solid ${TIER_STYLES.Irregular.border}`, fontWeight: '600' }}>Irregular &lt;45%</span>
@@ -1160,14 +1160,14 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
       {/* TAB 5: DETAILED RAW ACTIVITY LOGS */}
       {activeTab === 'logs' && (
         <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
-            <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: '700', margin: 0 }}>Filtered Activity Logs</h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+          <div className="pagination-bar" style={{ marginTop: 0, marginBottom: '12px' }}>
+            <div className="pagination-info" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: '700', margin: 0, color: 'var(--text-main)' }}>Filtered Activity Logs</h3>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
                 Showing {((safeLogPage - 1) * LOGS_PER_PAGE + 1).toLocaleString()}–{Math.min(safeLogPage * LOGS_PER_PAGE, baseFilteredRows.length).toLocaleString()} of {baseFilteredRows.length.toLocaleString()} records
               </p>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="pagination-controls">
               <button
                 type="button"
                 className="btn-secondary"
@@ -1177,7 +1177,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
               >
                 <ChevronLeft size={15} />
               </button>
-              <span style={{ fontSize: '0.84rem', fontWeight: '600' }}>Page {safeLogPage} / {totalLogPages}</span>
+              <span className="pagination-page-label">Page {safeLogPage} / {totalLogPages}</span>
               <button
                 type="button"
                 className="btn-secondary"

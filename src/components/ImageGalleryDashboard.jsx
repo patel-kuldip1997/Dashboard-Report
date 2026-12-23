@@ -841,32 +841,31 @@ export default function ImageGalleryDashboard({ data, rawData }) {
     const endIdx = Math.min(currentPage * pageSize, activeTotalCount);
 
     return (
-      <div className="glass-panel" style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
-        padding: '10px 18px',
-        marginBottom: isBottom ? '24px' : '18px',
-        marginTop: isBottom ? '22px' : '0'
-      }}>
-        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          Showing <strong style={{ color: 'var(--text-main)' }}>{startIdx.toLocaleString()}</strong> – <strong style={{ color: 'var(--text-main)' }}>{endIdx.toLocaleString()}</strong> of{' '}
-          <strong style={{ color: 'var(--text-main)' }}>{activeTotalCount.toLocaleString()}</strong> {galleryMode === 'trips' ? 'trips' : 'photos'}
+      <div
+        className="glass-panel pagination-bar"
+        style={{
+          marginBottom: isBottom ? '24px' : '18px',
+          marginTop: isBottom ? '22px' : '0'
+        }}
+      >
+        <div className="pagination-info">
+          <span>
+            Showing <strong style={{ color: 'var(--text-main)' }}>{startIdx.toLocaleString()}</strong> – <strong style={{ color: 'var(--text-main)' }}>{endIdx.toLocaleString()}</strong> of{' '}
+            <strong style={{ color: 'var(--text-main)' }}>{activeTotalCount.toLocaleString()}</strong> {galleryMode === 'trips' ? 'trips' : 'photos'}
+          </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div className="pagination-controls">
           <button className="btn-secondary" onClick={() => setCurrentPage(1)} disabled={currentPage === 1} style={{ padding: '6px 10px', opacity: currentPage === 1 ? 0.4 : 1 }}>
             <ChevronsLeft size={15} />
           </button>
-          <button className="btn-secondary" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', opacity: currentPage === 1 ? 0.4 : 1 }}>
+          <button className="btn-secondary" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} style={{ padding: '6px 12px', fontSize: '0.8rem', opacity: currentPage === 1 ? 0.4 : 1 }}>
             <ChevronLeft size={15} /> Prev
           </button>
-          <span style={{ fontSize: '0.84rem', color: 'var(--text-main)', margin: '0 8px', fontWeight: '700' }}>
+          <span className="pagination-page-label">
             Page {currentPage} of {totalPages}
           </span>
-          <button className="btn-secondary" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} style={{ padding: '6px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px', opacity: currentPage === totalPages ? 0.4 : 1 }}>
+          <button className="btn-secondary" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} style={{ padding: '6px 12px', fontSize: '0.8rem', opacity: currentPage === totalPages ? 0.4 : 1 }}>
             Next <ChevronRight size={15} />
           </button>
           <button className="btn-secondary" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages} style={{ padding: '6px 10px', opacity: currentPage === totalPages ? 0.4 : 1 }}>
@@ -874,22 +873,12 @@ export default function ImageGalleryDashboard({ data, rawData }) {
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="pagination-extra">
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>Per Page:</span>
             <select
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
-              style={{
-                padding: '5px 9px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-input)',
-                color: 'var(--text-main)',
-                fontSize: '0.82rem',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
             >
               <option value={24}>24</option>
               <option value={48}>48</option>
@@ -899,7 +888,7 @@ export default function ImageGalleryDashboard({ data, rawData }) {
           </div>
 
           {galleryMode === 'wall' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', borderLeft: '1px solid var(--border-color)', paddingLeft: '10px' }}>
+            <div className="pagination-density">
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>Grid:</span>
               {['compact', 'standard', 'large'].map((density, i) => (
                 <button
@@ -2012,6 +2001,7 @@ export default function ImageGalleryDashboard({ data, rawData }) {
 
           {/* Stage */}
           <div
+            className="ig-lightbox-stage"
             onClick={(e) => e.stopPropagation()}
             style={{
               position: 'relative',
@@ -2158,7 +2148,7 @@ export default function ImageGalleryDashboard({ data, rawData }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px',
+            padding: 'clamp(12px, 3vw, 20px)',
             backdropFilter: 'blur(5px)'
           }}
         >
@@ -2169,7 +2159,7 @@ export default function ImageGalleryDashboard({ data, rawData }) {
               borderRadius: '18px',
               maxWidth: '480px',
               width: '100%',
-              padding: '24px',
+              padding: 'clamp(16px, 3vw, 24px)',
               border: '1px solid var(--border-color)',
               boxShadow: 'var(--shadow-xl)'
             }}

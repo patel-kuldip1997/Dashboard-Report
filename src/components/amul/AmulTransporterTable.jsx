@@ -68,9 +68,9 @@ export default function AmulTransporterTable({ transporters, totalKpi, columnCon
         </div>
 
         {/* Filter Toolbar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', width: '100%' }}>
           {/* Dairy Filter Pills */}
-          <div style={{ display: 'flex', background: 'rgba(0, 0, 0, 0.04)', borderRadius: '8px', padding: '2px', border: '1px solid var(--border-color, #E2E8F0)' }}>
+          <div className="amul-pill-strip">
             {['ALL', 'BANAS', 'KAIRA', 'SUMUL'].map(d => (
               <button
                 key={d}
@@ -93,7 +93,7 @@ export default function AmulTransporterTable({ transporters, totalKpi, columnCon
           </div>
 
           {/* Search Box */}
-          <div style={{ position: 'relative' }}>
+          <div className="amul-table-search">
             <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim, #64748b)' }} />
             <input
               type="text"
@@ -107,8 +107,7 @@ export default function AmulTransporterTable({ transporters, totalKpi, columnCon
                 padding: '6px 10px 6px 30px',
                 color: 'var(--text-main, #0F172A)',
                 fontSize: '0.8rem',
-                outline: 'none',
-                width: '180px'
+                outline: 'none'
               }}
             />
           </div>

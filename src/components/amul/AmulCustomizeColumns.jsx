@@ -42,7 +42,7 @@ export default function AmulCustomizeColumns({ onSave, showToast }) {
   ];
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '24px 20px', color: 'var(--text-main, #0F172A)' }}>
+    <div style={{ maxWidth: '1100px', margin: '0 auto', padding: 'clamp(12px, 3vw, 24px) clamp(10px, 3vw, 20px)', color: 'var(--text-main, #0F172A)' }}>
       {/* Header */}
       <div style={{
         background: 'var(--bg-panel, #FFFFFF)',
@@ -177,7 +177,7 @@ export default function AmulCustomizeColumns({ onSave, showToast }) {
             </span>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
               onClick={() => handleSelectAll(activeSection, true)}
               style={{
@@ -232,7 +232,7 @@ export default function AmulCustomizeColumns({ onSave, showToast }) {
         {/* Column Grid */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
           gap: '12px'
         }}>
           {config[activeSection].map((col) => (

@@ -709,58 +709,67 @@ function WeighbridgeVendors({ vendors, setVendors }) {
           Weighbridge Vendors Configuration
         </h2>
       </div>
-      <div style={{ padding: '24px' }}>
-        <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>
+      <div style={{ padding: 'clamp(14px, 3vw, 24px)' }}>
+        <p style={{ color: 'var(--text-muted)', marginBottom: '20px' }}>
           Map the trailing digit of a Weighbridge ID to the Vendor Name.
         </p>
 
         {isAdmin && (
           <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
-            <input type="text" placeholder="Vendor Code (e.g. 1)" value={newId} onChange={e => setNewId(e.target.value)} style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)', flex: 1, minWidth: '150px' }} />
-            <input type="text" placeholder="Vendor Name (e.g. APPLE WEIGHINFRA LIMITED)" value={newName} onChange={e => setNewName(e.target.value)} style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)', flex: 3, minWidth: '250px' }} />
+            <input type="text" placeholder="Vendor Code (e.g. 1)" value={newId} onChange={e => setNewId(e.target.value)} style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)', flex: '1 1 140px', minWidth: 'min(100%, 140px)' }} />
+            <input type="text" placeholder="Vendor Name (e.g. APPLE WEIGHINFRA LIMITED)" value={newName} onChange={e => setNewName(e.target.value)} style={{ padding: '10px', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)', flex: '3 1 240px', minWidth: 'min(100%, 240px)' }} />
             <button className="btn-primary" onClick={handleAdd}>Add Vendor</button>
           </div>
         )}
 
-        <table className="report-table">
-          <thead>
-            <tr>
-              <th style={{ width: '150px' }}>Vendor Code</th>
-              <th>Vendor Name</th>
-              {isAdmin && <th style={{ width: '150px', textAlign: 'center' }}>Actions</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {vendors.map((v, i) => (
-              <tr key={i} className="data-row">
-                {editIndex === i ? (
-                  <>
-                    <td><input type="text" value={editId} onChange={e => setEditId(e.target.value)} style={{ width: '100%', padding: '6px' }} /></td>
-                    <td><input type="text" value={editName} onChange={e => setEditName(e.target.value)} style={{ width: '100%', padding: '6px' }} /></td>
-                    <td style={{ textAlign: 'center' }}>
-                      <button className="btn-primary" onClick={saveEdit} style={{ padding: '6px 12px', marginRight: '8px' }}>Save</button>
-                      <button className="btn-secondary" onClick={() => setEditIndex(-1)} style={{ padding: '6px 12px' }}>Cancel</button>
-                    </td>
-                  </>
-                ) : (
-                  <>
-                    <td style={{ fontWeight: '600' }}>{v.id}</td>
-                    <td>{v.name}</td>
-                    {isAdmin && (
-                      <td style={{ textAlign: 'center' }}>
-                        <button className="btn-secondary" onClick={() => startEdit(i, v)} style={{ padding: '6px 12px', marginRight: '8px' }}>Edit</button>
-                        <button className="btn-secondary" onClick={() => handleDelete(i)} style={{ padding: '6px 12px', color: '#ff4d4f', borderColor: '#ff4d4f' }}>Delete</button>
-                      </td>
-                    )}
-                  </>
-                )}
+        <div className="table-container" style={{ marginTop: 0 }}>
+          <div className="table-scroll-hint">
+            <span>← Swipe horizontally to view all columns →</span>
+          </div>
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th style={{ width: '150px' }}>Vendor Code</th>
+                <th>Vendor Name</th>
+                {isAdmin && <th style={{ width: '160px', textAlign: 'center' }}>Actions</th>}
               </tr>
-            ))}
-            {vendors.length === 0 && (
-               <tr><td colSpan={isAdmin ? "3" : "2"} style={{ textAlign: 'center', padding: '24px' }}>No vendors configured.</td></tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {vendors.map((v, i) => (
+                <tr key={i} className="data-row">
+                  {editIndex === i ? (
+                    <>
+                      <td><input type="text" value={editId} onChange={e => setEditId(e.target.value)} style={{ width: '100%', padding: '6px' }} /></td>
+                      <td><input type="text" value={editName} onChange={e => setEditName(e.target.value)} style={{ width: '100%', padding: '6px' }} /></td>
+                      <td style={{ textAlign: 'center' }}>
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                          <button className="btn-primary" onClick={saveEdit} style={{ padding: '6px 12px' }}>Save</button>
+                          <button className="btn-secondary" onClick={() => setEditIndex(-1)} style={{ padding: '6px 12px' }}>Cancel</button>
+                        </div>
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td style={{ fontWeight: '600' }}>{v.id}</td>
+                      <td>{v.name}</td>
+                      {isAdmin && (
+                        <td style={{ textAlign: 'center' }}>
+                          <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                            <button className="btn-secondary" onClick={() => startEdit(i, v)} style={{ padding: '6px 12px' }}>Edit</button>
+                            <button className="btn-secondary" onClick={() => handleDelete(i)} style={{ padding: '6px 12px', color: '#ff4d4f', borderColor: '#ff4d4f' }}>Delete</button>
+                          </div>
+                        </td>
+                      )}
+                    </>
+                  )}
+                </tr>
+              ))}
+              {vendors.length === 0 && (
+                 <tr><td colSpan={isAdmin ? "3" : "2"} style={{ textAlign: 'center', padding: '24px' }}>No vendors configured.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -6876,15 +6885,14 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
 
                     {/* Pagination Controls */}
                     {displayData.length > 0 && (activeReport !== 'last-mile-epod' || (lastMileEpodTab !== 'trips-summary' && lastMileEpodTab !== 'dc-summary')) && (activeReport !== 'lifting-report' || liftingTab !== 'commodity') && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', padding: '12px 16px', background: 'var(--bg-panel)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                      <div className="pagination-bar">
+                         <div className="pagination-info">
+                            <span>
                                Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, displayData.length)} of {displayData.length} rows ({displayData.filter(d => !d.isSubtotal).reduce((sum, d) => sum + (d._rawTrips || 1), 0)} actual trips)
                             </span>
                             <select 
-                               value={itemsPerPage} 
-                               onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
-                               style={{ padding: '6px', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--bg-main)', color: 'var(--text-main)', outline: 'none' }}
+                              value={itemsPerPage} 
+                              onChange={(e) => { setItemsPerPage(Number(e.target.value)); setCurrentPage(1); }}
                             >
                                <option value={50}>50 per page</option>
                                <option value={100}>100 per page</option>
@@ -6893,7 +6901,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                             </select>
                          </div>
                          
-                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                         <div className="pagination-controls">
                             <button 
                                className="btn-secondary" 
                                disabled={currentPage === 1}
@@ -6903,7 +6911,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                                Previous
                             </button>
                             
-                            <span style={{ margin: '0 8px', color: 'var(--text-main)', fontSize: '0.95rem', fontWeight: '500' }}>
+                            <span className="pagination-page-label">
                                Page {currentPage} of {totalPages}
                             </span>
                             

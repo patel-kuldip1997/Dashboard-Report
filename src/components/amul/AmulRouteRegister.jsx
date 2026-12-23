@@ -87,9 +87,9 @@ export default function AmulRouteRegister({ routes, columnConfig }) {
         </div>
 
         {/* Filter Toolbar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', width: '100%' }}>
           {/* Dairy Tabs */}
-          <div style={{ display: 'flex', background: 'rgba(0, 0, 0, 0.04)', borderRadius: '8px', padding: '2px', border: '1px solid var(--border-color, #E2E8F0)' }}>
+          <div className="amul-pill-strip">
             {['ALL', 'BANAS', 'KAIRA', 'SUMUL'].map(d => (
               <button
                 key={d}
@@ -111,7 +111,7 @@ export default function AmulRouteRegister({ routes, columnConfig }) {
           </div>
 
           {/* Status Tabs */}
-          <div style={{ display: 'flex', background: 'rgba(0, 0, 0, 0.04)', borderRadius: '8px', padding: '2px', border: '1px solid var(--border-color, #E2E8F0)' }}>
+          <div className="amul-pill-strip">
             {[
               { id: 'ALL', label: 'All' },
               { id: 'DELIVERED', label: 'Delivered' },
@@ -138,7 +138,7 @@ export default function AmulRouteRegister({ routes, columnConfig }) {
           </div>
 
           {/* Search Box */}
-          <div style={{ position: 'relative' }}>
+          <div className="amul-table-search">
             <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim, #64748b)' }} />
             <input
               type="text"
@@ -152,8 +152,7 @@ export default function AmulRouteRegister({ routes, columnConfig }) {
                 padding: '6px 10px 6px 30px',
                 color: 'var(--text-main, #0F172A)',
                 fontSize: '0.8rem',
-                outline: 'none',
-                width: '180px'
+                outline: 'none'
               }}
             />
           </div>
@@ -284,21 +283,24 @@ export default function AmulRouteRegister({ routes, columnConfig }) {
       </div>
 
       {/* Pagination Footer */}
-      <div style={{
-        padding: '14px 20px',
-        borderTop: '1px solid var(--border-color, #E2E8F0)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
-        background: 'rgba(0, 0, 0, 0.01)'
-      }}>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted, #475569)' }}>
-          Showing <strong>{((currentPage - 1) * pageSize) + 1}</strong> to <strong>{Math.min(currentPage * pageSize, filteredRoutes.length)}</strong> of <strong>{filteredRoutes.length}</strong> routes
+      <div
+        className="pagination-bar"
+        style={{
+          marginTop: 0,
+          border: 'none',
+          borderTop: '1px solid var(--border-color, #E2E8F0)',
+          borderRadius: 0,
+          padding: '14px 20px',
+          background: 'rgba(0, 0, 0, 0.01)'
+        }}
+      >
+        <div className="pagination-info">
+          <span>
+            Showing <strong>{((currentPage - 1) * pageSize) + 1}</strong> to <strong>{Math.min(currentPage * pageSize, filteredRoutes.length)}</strong> of <strong>{filteredRoutes.length}</strong> routes
+          </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="pagination-controls">
           <button
             onClick={() => setPage(p => Math.max(1, p - 1))}
             disabled={currentPage === 1}
@@ -309,9 +311,6 @@ export default function AmulRouteRegister({ routes, columnConfig }) {
               background: 'var(--bg-panel, #FFFFFF)',
               color: currentPage === 1 ? 'var(--text-dim, #94a3b8)' : 'var(--text-main, #0F172A)',
               cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
               fontSize: '0.78rem',
               fontWeight: '600'
             }}
@@ -319,7 +318,7 @@ export default function AmulRouteRegister({ routes, columnConfig }) {
             <ChevronLeft size={14} /> Previous
           </button>
 
-          <span style={{ fontSize: '0.78rem', fontWeight: '700', padding: '0 8px' }}>
+          <span className="pagination-page-label" style={{ fontSize: '0.78rem', fontWeight: '700' }}>
             Page {currentPage} of {totalPages}
           </span>
 
@@ -333,9 +332,6 @@ export default function AmulRouteRegister({ routes, columnConfig }) {
               background: 'var(--bg-panel, #FFFFFF)',
               color: currentPage === totalPages ? 'var(--text-dim, #94a3b8)' : 'var(--text-main, #0F172A)',
               cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
               fontSize: '0.78rem',
               fontWeight: '600'
             }}

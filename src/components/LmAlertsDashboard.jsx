@@ -968,11 +968,11 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
                   </table>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px' }}>
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                <div className="pagination-bar" style={{ marginTop: '14px' }}>
+                  <span className="pagination-info">
                     Page {safeRoutePage} of {totalRoutePages} ({(analysis.routeSummary || []).length.toLocaleString()} Routes)
                   </span>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  <div className="pagination-controls">
                     <button type="button" className="btn-secondary" disabled={safeRoutePage <= 1} onClick={() => setRoutePage(p => Math.max(1, p - 1))} style={{ padding: '5px 10px' }}>
                       <ChevronLeft size={15} />
                     </button>
@@ -1324,11 +1324,11 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
 
                 {/* Pagination Bar */}
                 {!showAllTransporters && totalTransporterPages > 1 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  <div className="pagination-bar" style={{ marginTop: '14px' }}>
+                    <span className="pagination-info">
                       Showing <strong>{((safeTransporterPage - 1) * TRANSPORTER_PAGE_SIZE) + 1}</strong>–<strong>{Math.min(safeTransporterPage * TRANSPORTER_PAGE_SIZE, filteredTransporters.length)}</strong> of <strong>{filteredTransporters.length}</strong> transporters
                     </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div className="pagination-controls">
                       <button
                         type="button"
                         className="btn-secondary"
@@ -1338,7 +1338,7 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
                       >
                         <ChevronLeft size={14} /> Prev
                       </button>
-                      <span style={{ fontSize: '0.8rem', fontWeight: '600', padding: '0 6px' }}>
+                      <span className="pagination-page-label">
                         Page {safeTransporterPage} / {totalTransporterPages}
                       </span>
                       <button
@@ -1637,11 +1637,11 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
           </div>
 
           {/* Pagination */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+          <div className="pagination-bar" style={{ marginTop: '14px' }}>
+            <span className="pagination-info">
               Page {safeEventPage} of {totalEventPages} ({filteredEventGroups.length.toLocaleString()} Event IDs)
             </span>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="pagination-controls">
               <button type="button" className="btn-secondary" disabled={safeEventPage <= 1} onClick={() => setEventPage(p => Math.max(1, p - 1))} style={{ padding: '5px 10px' }}>
                 <ChevronLeft size={15} />
               </button>
@@ -1780,18 +1780,18 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
       {/* TAB 5: RAW ALERT TRIGGERS */}
       {activeTab === 'raw' && (
         <div className="glass-panel" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
-            <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: '700', margin: 0 }}>Cleaned Alert Trigger Rows ({filteredRows.length.toLocaleString()})</h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+          <div className="pagination-bar" style={{ marginTop: 0, marginBottom: '12px' }}>
+            <div className="pagination-info" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: '700', margin: 0, color: 'var(--text-main)' }}>Cleaned Alert Trigger Rows ({filteredRows.length.toLocaleString()})</h3>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
                 Blank child notification rows collapsed and Excel formulas stripped automatically
               </p>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="pagination-controls">
               <button type="button" className="btn-secondary" disabled={safeRawPage <= 1} onClick={() => setRawPage(p => Math.max(1, p - 1))} style={{ padding: '5px 10px' }}>
                 <ChevronLeft size={15} />
               </button>
-              <span style={{ fontSize: '0.84rem', fontWeight: '600' }}>Page {safeRawPage} / {totalRawPages}</span>
+              <span className="pagination-page-label">Page {safeRawPage} / {totalRawPages}</span>
               <button type="button" className="btn-secondary" disabled={safeRawPage >= totalRawPages} onClick={() => setRawPage(p => Math.min(totalRawPages, p + 1))} style={{ padding: '5px 10px' }}>
                 <ChevronRight size={15} />
               </button>
@@ -1866,8 +1866,8 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
               overflow: 'hidden'
             }}
           >
-            <div style={{ padding: '16px 22px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', background: '#F8FAFC' }}>
-              <div>
+            <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', background: '#F8FAFC' }}>
+              <div style={{ minWidth: 0, flex: '1 1 240px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.75rem', fontWeight: '800', padding: '3px 9px', borderRadius: '999px', background: getAlertMeta(selectedEventModal.alertType).bg, color: selectedEventModal.alertColor }}>
                     {selectedEventModal.alertLabel} (Sub {selectedEventModal.subscriptionId})
@@ -1911,7 +1911,7 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
               </div>
             </div>
 
-            <div style={{ padding: '12px 22px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '10px', borderBottom: '1px solid var(--border-subtle)' }}>
+            <div style={{ padding: '12px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 135px), 1fr))', gap: '10px', borderBottom: '1px solid var(--border-subtle)' }}>
               <div style={{ padding: '8px 10px', borderRadius: '8px', background: '#F8FAFC' }}>
                 <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', fontWeight: '700' }}>TIMES TRIGGERED</div>
                 <div style={{ fontSize: '1.2rem', fontWeight: '800' }}>{selectedEventModal.triggerCount}</div>
