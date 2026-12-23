@@ -125,7 +125,7 @@ export default function SmsTemplate() {
                 <label>Status / Subtitle</label>
                 <input type="text" value={chatSubtitle} onChange={(e) => setChatSubtitle(e.target.value)} placeholder="e.g. 123 Subscribers (optional)" />
               </div>
-              <div className="form-group" style={{maxWidth: '80px'}}>
+              <div className="form-group" style={{ maxWidth: '120px' }}>
                 <label>Avatar</label>
                 <input type="text" value={chatAvatar} onChange={(e) => setChatAvatar(e.target.value)} maxLength={2} style={{textAlign: 'center'}} />
               </div>
@@ -206,19 +206,20 @@ export default function SmsTemplate() {
           </div>
         </div>
 
-        <div className="preview-panel" style={{position: 'relative'}}>
-          <button 
-            onClick={takeScreenshot}
-            style={{
-              position: 'absolute', top: '1rem', right: '1rem',
-              background: '#0066cc', color: 'white', border: 'none', borderRadius: '8px',
-              padding: '10px 16px', fontSize: '0.9rem', fontWeight: 'bold', cursor: 'pointer',
-              boxShadow: '0 4px 6px rgba(0,0,0,0.1)', display: 'flex', alignItems: 'center', gap: '8px'
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            Download for PPT
-          </button>
+        <div className="preview-panel">
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end' }}>
+            <button 
+              onClick={takeScreenshot}
+              style={{
+                background: '#0066cc', color: 'white', border: 'none', borderRadius: '8px',
+                padding: '10px 16px', fontSize: '0.9rem', fontWeight: 'bold', cursor: 'pointer',
+                boxShadow: '0 4px 6px rgba(0,0,0,0.1)', display: 'flex', alignItems: 'center', gap: '8px'
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              Download for PPT
+            </button>
+          </div>
           <div className="mobile-mockup" ref={mockupRef}>
             <div className="mobile-header">
               <div className="notch"></div>

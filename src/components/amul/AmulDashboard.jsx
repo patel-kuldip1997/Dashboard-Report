@@ -283,7 +283,7 @@ export default function AmulDashboard({ showToast, initialView = 'welcome', onTa
   const isBlank = data.records.length === 0;
 
   return (
-    <div style={{ padding: '24px 32px', maxWidth: '1600px', margin: '0 auto', color: 'var(--text-main, #0F172A)' }}>
+    <div className="amul-page-container">
       {/* Hidden Single File Input */}
       <input
         ref={fileInputRef}
@@ -294,21 +294,8 @@ export default function AmulDashboard({ showToast, initialView = 'welcome', onTa
       />
 
       {/* Top Amul Header Banner */}
-      <div style={{
-        background: 'var(--bg-panel, #FFFFFF)',
-        border: '1px solid var(--border-color, #E2E8F0)',
-        borderLeft: '5px solid #E31E24',
-        borderRadius: '16px',
-        padding: '20px 24px',
-        marginBottom: '20px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '16px',
-        boxShadow: 'var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.04))'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <div className="amul-header-banner">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', minWidth: 0, flex: '1 1 280px', width: '100%' }}>
           <div style={{
             background: '#FFFFFF',
             padding: '6px 14px',
@@ -317,13 +304,14 @@ export default function AmulDashboard({ showToast, initialView = 'welcome', onTa
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)'
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+            flexShrink: 0
           }}>
             <img src="/amul-logo.svg" alt="Amul Logo" style={{ height: '34px', objectFit: 'contain' }} />
           </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+          <div style={{ minWidth: 0, flex: '1 1 240px', width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
               <span style={{
                 fontSize: '0.72rem',
                 fontWeight: '800',
@@ -356,13 +344,13 @@ export default function AmulDashboard({ showToast, initialView = 'welcome', onTa
 
             {/* Editable Title with Date */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
-              <div style={{ position: 'relative', flex: 1, minWidth: '320px' }}>
+              <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 0 }}>
                 <input
                   type="text"
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   style={{
-                    fontSize: '1.45rem',
+                    fontSize: 'clamp(1.1rem, 3.5vw, 1.45rem)',
                     fontWeight: '800',
                     color: 'var(--text-main, #0F172A)',
                     background: 'transparent',
@@ -383,7 +371,7 @@ export default function AmulDashboard({ showToast, initialView = 'welcome', onTa
               </div>
 
               {/* Title Action Controls */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <button
                   onClick={handleSetTodayDate}
                   style={{
@@ -391,13 +379,14 @@ export default function AmulDashboard({ showToast, initialView = 'welcome', onTa
                     color: '#1E3A8A',
                     border: '1px solid rgba(30, 58, 138, 0.2)',
                     borderRadius: '6px',
-                    padding: '4px 8px',
+                    padding: '6px 10px',
                     fontSize: '0.74rem',
                     fontWeight: '700',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '4px'
+                    gap: '4px',
+                    whiteSpace: 'nowrap'
                   }}
                   title="Update title with today's date"
                 >
@@ -411,13 +400,14 @@ export default function AmulDashboard({ showToast, initialView = 'welcome', onTa
                     color: '#059669',
                     border: '1px solid rgba(5, 150, 105, 0.2)',
                     borderRadius: '6px',
-                    padding: '4px 8px',
+                    padding: '6px 10px',
                     fontSize: '0.74rem',
                     fontWeight: '700',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '4px'
+                    gap: '4px',
+                    whiteSpace: 'nowrap'
                   }}
                   title="Save customized title permanently"
                 >

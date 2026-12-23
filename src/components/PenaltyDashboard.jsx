@@ -229,8 +229,8 @@ export default function PenaltyDashboard({ data }) {
   if (!data || data.length === 0) return null;
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
-      <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px' }}>
+    <div className="penalty-page-wrap">
+      <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', borderBottom: '1px solid var(--border-color)', paddingBottom: '12px', flexWrap: 'wrap' }}>
         <button 
           onClick={() => setActiveTab('summary')}
           className={activeTab === 'summary' ? 'btn-primary' : 'btn-secondary'}
@@ -249,13 +249,13 @@ export default function PenaltyDashboard({ data }) {
         <div className="glass-panel" style={{ padding: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
             <h2 style={{ margin: 0, color: 'var(--text-main)' }}>Penalty Data Table</h2>
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', flex: '1 1 240px', justifyContent: 'flex-end' }}>
               <input 
                 type="text" 
                 placeholder="Search Ref Number..." 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)', minWidth: '200px' }}
+                style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)', minWidth: 0, flex: '1 1 180px' }}
               />
               <select 
                 value={filterType}
@@ -391,7 +391,7 @@ export default function PenaltyDashboard({ data }) {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+          <div className="responsive-grid-2">
             <div className="glass-panel" style={{ padding: '20px' }}>
               <h3 style={{ marginBottom: '16px' }}>Penalty Trips by Overtime Hours</h3>
               <div style={{ height: '300px' }}>

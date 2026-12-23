@@ -1346,7 +1346,7 @@ export default function MonthlyOverview({ reportData = {}, onNavigateReport }) {
               </div>
 
               {fmStats ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+                <div className="responsive-pillar-stats">
                   <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-dim)', textTransform: 'uppercase' }}>
                       {fmStats.totalLiftedMt > 0 ? 'Volume Lifted' : 'Total TPs / Rows'}
@@ -1406,7 +1406,7 @@ export default function MonthlyOverview({ reportData = {}, onNavigateReport }) {
               </div>
 
               {lmStats ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+                <div className="responsive-pillar-stats">
                   <div style={{ padding: '12px 14px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-dim)', textTransform: 'uppercase' }}>Delivery Challans</div>
                     <div style={{ fontSize: '1.45rem', fontWeight: '800', fontFamily: 'Outfit, sans-serif' }}>

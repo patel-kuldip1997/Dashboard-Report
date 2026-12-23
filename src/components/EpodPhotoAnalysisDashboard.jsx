@@ -1118,12 +1118,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
       </div>
 
       {/* Executive KPI Cards Grid */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
-        gap: '14px',
-        marginBottom: '20px'
-      }}>
+      <div className="dashboard-grid" style={{ marginBottom: '20px' }}>
         {/* KPI 1: Total Trips */}
         <div 
           onClick={() => setStatusFilter('All')}
@@ -1315,10 +1310,10 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
             
             {/* Left Filter Inputs */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1, minWidth: '300px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: '1 1 240px', minWidth: 0 }}>
               
               {/* Search Box */}
-              <div style={{ position: 'relative', minWidth: '220px', flex: '1 1 200px' }}>
+              <div style={{ position: 'relative', minWidth: 0, flex: '1 1 200px' }}>
                 <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input
                   type="text"
@@ -1692,7 +1687,9 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  padding: '10px 16px',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  padding: '10px 14px',
                   borderBottom: '1px solid var(--border-color)',
                   backgroundColor: isSelected ? 'rgba(99, 102, 241, 0.06)' : 'var(--bg-panel-hover, #f8fafc)'
                 }}>
@@ -1755,14 +1752,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
                 </div>
 
                 {/* Card Trip Metadata Box (2x2 Grid) */}
-                <div style={{
-                  padding: '12px 16px',
-                  backgroundColor: 'rgba(248, 250, 252, 0.5)',
-                  borderBottom: '1px solid var(--border-color)',
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: '10px 16px'
-                }}>
+                <div className="epod-meta-grid">
                   {/* Vehicle Number */}
                   <div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
@@ -1831,13 +1821,13 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
                 </div>
 
                 {/* Card Photos Comparison Area (3 Columns for First Mile, 2 Columns for Last Mile) */}
-                <div style={{
-                  padding: '16px',
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${photoSlots.length}, minmax(0, 1fr))`,
-                  gap: isFirstMile ? '12px' : '14px',
-                  backgroundColor: 'var(--bg-panel)'
-                }}>
+                <div
+                  className="epod-photos-grid"
+                  style={{
+                    '--photo-cols': photoSlots.length,
+                    gap: isFirstMile ? '12px' : '14px'
+                  }}
+                >
                   {photoSlots.map((slot) => {
                     const hasImg = item[slot.hasKey];
                     const imgUrl = item[slot.key];
@@ -2111,16 +2101,17 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
             </div>
 
             {/* Modal Body: Side-by-Side Photo Comparison */}
-            <div style={{
-              flex: 1,
-              minHeight: 0,
-              padding: '16px 20px',
-              overflow: 'hidden',
-              display: 'grid',
-              gridTemplateColumns: `repeat(${photoSlots.length}, minmax(0, 1fr))`,
-              gap: '16px',
-              backgroundColor: 'var(--bg-panel)'
-            }}>
+            <div
+              className="epod-photos-grid"
+              style={{
+                flex: 1,
+                minHeight: 0,
+                padding: '16px 20px',
+                overflowY: 'auto',
+                '--photo-cols': photoSlots.length,
+                gap: '16px'
+              }}
+            >
               {photoSlots.map((slot, sIdx) => {
                 const hasImg = previewTrip[slot.hasKey];
                 const imgUrl = previewTrip[slot.key];
@@ -2323,7 +2314,7 @@ export default function EpodPhotoAnalysisDashboard({ data, rawData, mileType }) 
               Choose the page layout for exporting {selectedIds.size > 0 ? `${selectedIds.size.toLocaleString()} selected` : `${filteredItems.length.toLocaleString()} filtered`} photo report pages:
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '24px' }}>
+            <div className="responsive-pillar-stats" style={{ gap: '14px', marginBottom: '24px' }}>
               {/* Option 1: Portrait */}
               <div 
                 onClick={() => setPdfOrientation('portrait')}

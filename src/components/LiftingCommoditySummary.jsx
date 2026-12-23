@@ -74,7 +74,7 @@ export default function LiftingCommoditySummary({ data, calculateLiftingCommodit
   return (
     <div style={{ marginTop: '8px' }}>
       {/* 5 KPI Cards Header */}
-      <div className="dashboard-grid" style={{ marginBottom: '20px', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+      <div className="dashboard-grid" style={{ marginBottom: '20px' }}>
         <div className="kpi-card total" style={{ padding: '16px 20px', borderRadius: '10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
@@ -148,7 +148,7 @@ export default function LiftingCommoditySummary({ data, calculateLiftingCommodit
 
       {/* Search Input Bar */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ position: 'relative', minWidth: '320px', maxWidth: '420px', flex: '1' }}>
+        <div style={{ position: 'relative', minWidth: 0, maxWidth: '420px', flex: '1 1 220px', width: '100%' }}>
           <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
           <input
             type="text"

@@ -64,7 +64,7 @@ export default function AmulWelcome({ onNavigate, kpis }) {
   ];
 
   return (
-    <div className="welcome-container" style={{ padding: '50px 20px 80px 20px', maxWidth: '1080px', margin: '0 auto', textAlign: 'center' }}>
+    <div className="welcome-container amul-welcome-container">
       {/* Exact GSCSCL Style Circular Logo Container */}
       <div style={{
         display: 'inline-flex',
@@ -98,7 +98,7 @@ export default function AmulWelcome({ onNavigate, kpis }) {
 
       {/* GSCSCL Style Headline */}
       <h1 style={{ 
-        fontSize: '2.5rem', 
+        fontSize: 'clamp(1.65rem, 4.2vw, 2.5rem)', 
         color: 'var(--text-main, #0F172A)', 
         marginBottom: '16px', 
         fontWeight: '700',
@@ -123,7 +123,7 @@ export default function AmulWelcome({ onNavigate, kpis }) {
       {/* Minimalist Quick-Action Cards Grid matching application styling */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
         gap: '18px',
         textAlign: 'left'
       }}>

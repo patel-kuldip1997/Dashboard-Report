@@ -625,7 +625,7 @@ export default function LastMileMissingGodowns({
       )}
 
       {/* 4 Summary KPI Cards */}
-      <div className="dashboard-grid" style={{ marginBottom: '20px', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
+      <div className="dashboard-grid" style={{ marginBottom: '20px' }}>
         <div className="kpi-card" style={{ padding: '16px 20px', borderRadius: '10px', borderLeft: '4px solid #3b82f6', background: 'var(--bg-panel)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
@@ -742,7 +742,7 @@ export default function LastMileMissingGodowns({
         </div>
 
         {/* Center: Search & District Filter */}
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flex: 1, minWidth: '260px', maxWidth: '500px' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flex: '1 1 220px', minWidth: 0, maxWidth: '500px', flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', flex: 1 }}>
             <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input 

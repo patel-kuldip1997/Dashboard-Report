@@ -510,7 +510,7 @@ export default function FirstMileVehicleRegistered({
   return (
     <div style={{ marginTop: '8px' }}>
       {/* KPI Cards */}
-      <div className="dashboard-grid" style={{ marginBottom: '18px', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
+      <div className="dashboard-grid" style={{ marginBottom: '18px' }}>
         <div
           className="kpi-card total"
           onClick={() => setStatusFilter('all')}

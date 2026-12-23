@@ -119,21 +119,21 @@ const GpsMapPlot = ({ vehicleNo, pings, onBack }) => {
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '16px', animation: 'fadeIn 0.4s ease-out' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                 <button onClick={onBack} className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <ArrowLeft size={16} /> Back to Dashboard
                 </button>
-                <h3 style={{ margin: 0, fontSize: '1.4rem', color: 'var(--text-main)' }}>Vehicle Tracking: {vehicleNo}</h3>
+                <h3 style={{ margin: 0, fontSize: 'clamp(1.05rem, 3.2vw, 1.4rem)', color: 'var(--text-main)' }}>Vehicle Tracking: {vehicleNo}</h3>
             </div>
 
-            <div style={{ display: 'flex', background: 'var(--bg-panel)', padding: '16px', borderRadius: '8px', border: '1px solid var(--border-color)', gap: '24px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', background: 'var(--bg-panel)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-color)', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
                 <div>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 'bold' }}>Total Pings</span>
                     <div style={{ fontSize: '1.2rem', fontWeight: '600', color: 'var(--text-main)' }}>{sortedPings.length}</div>
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 'bold' }}>Tracking History</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.95rem', color: 'var(--text-main)', marginTop: '4px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.9rem', color: 'var(--text-main)', marginTop: '4px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#2ed573' }}>
                             <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#2ed573' }}></div>
                             {firstPing ? formatDate(firstPing.timestamp) : '--'}
@@ -146,23 +146,23 @@ const GpsMapPlot = ({ vehicleNo, pings, onBack }) => {
                     </div>
                 </div>
                 
-                <div style={{ flex: '1', display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: '12px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ flex: '1 1 280px', display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: '12px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 170px', minWidth: 0 }}>
                         <label style={{ fontSize: '0.85rem', color: '#4b5563', fontWeight: '500' }}>Start Date & Time</label>
                         <input 
                             type="datetime-local" 
                             value={tempLocalStartDate} 
                             onChange={(e) => setTempLocalStartDate(e.target.value)}
-                            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#1f2937', outline: 'none', fontSize: '0.9rem', width: '220px', fontFamily: 'monospace' }}
+                            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#1f2937', outline: 'none', fontSize: '0.9rem', width: '100%', fontFamily: 'monospace' }}
                         />
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 170px', minWidth: 0 }}>
                         <label style={{ fontSize: '0.85rem', color: '#4b5563', fontWeight: '500' }}>End Date & Time</label>
                         <input 
                             type="datetime-local" 
                             value={tempLocalEndDate} 
                             onChange={(e) => setTempLocalEndDate(e.target.value)}
-                            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#1f2937', outline: 'none', fontSize: '0.9rem', width: '220px', fontFamily: 'monospace' }}
+                            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#1f2937', outline: 'none', fontSize: '0.9rem', width: '100%', fontFamily: 'monospace' }}
                         />
                     </div>
                     <div style={{ display: 'flex', gap: '8px' }}>
@@ -184,9 +184,9 @@ const GpsMapPlot = ({ vehicleNo, pings, onBack }) => {
                 </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '16px', marginTop: '16px', height: '600px' }}>
+            <div className="gps-map-layout">
                 {/* Map Area */}
-                <div style={{ flex: '1', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-color)', position: 'relative' }}>
+                <div className="gps-map-canvas">
                     <MapContainer center={center} zoom={10} style={{ height: '100%', width: '100%' }}>
                         <LayersControl position="topright">
                             <LayersControl.BaseLayer checked name="OpenStreetMap.Mapnik">
@@ -329,7 +329,7 @@ const GpsMapPlot = ({ vehicleNo, pings, onBack }) => {
                 </div>
 
                 {/* Timeline Sidebar Area */}
-                <div style={{ width: '450px', background: 'var(--bg-panel)', borderRadius: '8px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <div className="gps-timeline-panel">
                     
                     {/* Time Range Slider */}
                     <div style={{ padding: '20px 24px', background: 'var(--bg-main)', borderBottom: '1px solid var(--border-color)' }}>
@@ -357,7 +357,7 @@ const GpsMapPlot = ({ vehicleNo, pings, onBack }) => {
                     </div>
                     
                     {/* Header Row */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 100px', gap: '12px', padding: '12px 16px 8px 36px', fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)' }}>
+                    <div className="gps-timeline-grid" style={{ padding: '12px 16px 8px 36px', fontWeight: 'bold', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)' }}>
                         <div>LandMark</div>
                         <div>Source</div>
                         <div>Time</div>
@@ -392,7 +392,7 @@ const GpsMapPlot = ({ vehicleNo, pings, onBack }) => {
                                         <div style={{ width: '14px', height: '14px', borderRadius: '50%', background: 'white', border: `3px solid ${dotColor}`, marginTop: '2px', position: 'relative', zIndex: 2, flexShrink: 0 }}></div>
                                         
                                         {/* Content Grid */}
-                                        <div style={{ flex: '1', display: 'grid', gridTemplateColumns: '1fr 80px 100px', gap: '12px', alignItems: 'start', fontSize: '0.8rem' }}>
+                                        <div className="gps-timeline-grid" style={{ flex: '1' }}>
                                             <div style={{ color: 'var(--text-main)', lineHeight: '1.4' }}>
                                                 {details.landmark}
                                                 {ping.isTampered && (

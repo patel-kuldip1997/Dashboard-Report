@@ -62,7 +62,7 @@ export default function LastMileDcSummary({ data, calculateLastMileDcSummary, vi
   return (
     <div style={{ marginTop: '8px' }}>
       {/* 4 KPI Cards Header */}
-      <div className="dashboard-grid" style={{ marginBottom: '20px', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+      <div className="dashboard-grid" style={{ marginBottom: '20px' }}>
         <div className="kpi-card total" style={{ padding: '16px 20px', borderRadius: '10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>

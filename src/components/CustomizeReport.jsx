@@ -502,9 +502,9 @@ const CustomizeReport = ({
   };
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--text-main, #1e293b)' }}>Customize Report Mappings</h2>
+    <div className="customize-page-wrap">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+          <h2 className="page-title" style={{ margin: 0 }}>Customize Report Mappings</h2>
           <button onClick={handleLogout} style={{ backgroundColor: '#f1f5f9', color: '#475569', padding: '8px 16px', borderRadius: '6px', border: '1px solid #cbd5e1', cursor: 'pointer', fontWeight: '500', display: 'flex', alignItems: 'center', transition: 'background-color 0.2s' }} onMouseOver={e => e.currentTarget.style.backgroundColor = '#e2e8f0'} onMouseOut={e => e.currentTarget.style.backgroundColor = '#f1f5f9'}>
               <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ marginRight: '6px' }}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
               Logout
@@ -518,8 +518,8 @@ const CustomizeReport = ({
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ marginRight: '8px', color: '#3b82f6' }}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
                     Global Settings
                 </h3>
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '16px', maxWidth: '600px' }}>
-                    <div style={{ flex: 1 }}>
+                <div className="customize-company-row">
+                    <div style={{ flex: '1 1 240px', minWidth: 0 }}>
                         <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: '600', color: '#475569', marginBottom: '8px' }}>Company Title (Shows in PDFs, Exports, and Map)</label>
                         <input 
                             type="text" 
@@ -579,7 +579,7 @@ const CustomizeReport = ({
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '24px' }}>
+            <div className="responsive-cards-grid">
           {Object.keys(DEFAULT_REPORT_ATTRIBUTES).map(reportKey => (
             <div 
               key={reportKey} 
@@ -693,7 +693,7 @@ const CustomizeReport = ({
                 value={godownSearch}
                 onChange={(e) => setGodownSearch(e.target.value)}
                 placeholder="Search by Godown Name, ID, or District..."
-                style={{ flex: '1 1 240px', maxWidth: '380px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.875rem', outline: 'none', backgroundColor: 'white', color: '#0f172a' }}
+                style={{ flex: '1 1 200px', maxWidth: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.875rem', outline: 'none', backgroundColor: 'white', color: '#0f172a', minWidth: 0 }}
               />
               <select
                 value={godownDistrictFilter}
@@ -876,7 +876,7 @@ const CustomizeReport = ({
                             </div>
                         )}
                     </div>
-                    <div style={{ flex: '2 1 400px' }}>
+                        <div style={{ flex: '2 1 240px', minWidth: 0 }}>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
                             {attributes[selectedReport][attr].map((alias, idx) => (
                                 <div key={idx} style={{ display: 'flex', alignItems: 'center', backgroundColor: '#dbeafe', color: '#1e40af', fontSize: '0.875rem', padding: '4px 12px', borderRadius: '9999px', border: '1px solid #bfdbfe' }}>
@@ -891,10 +891,10 @@ const CustomizeReport = ({
                         </div>
                         
                         {editingAttr === attr ? (
-                            <div style={{ display: 'flex', marginTop: '8px' }}>
+                            <div style={{ display: 'flex', marginTop: '8px', flexWrap: 'wrap', gap: '6px' }}>
                                 <input 
                                     type="text" 
-                                    style={{ border: '1px solid #cbd5e1', borderRadius: '4px 0 0 4px', padding: '6px 12px', fontSize: '0.875rem', width: '200px', outline: 'none' }}
+                                    style={{ border: '1px solid #cbd5e1', borderRadius: '4px', padding: '6px 12px', fontSize: '0.875rem', flex: '1 1 160px', minWidth: 0, outline: 'none' }}
                                     placeholder="e.g. DC No"
                                     value={newAlias}
                                     onChange={(e) => setNewAlias(e.target.value)}

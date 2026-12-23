@@ -415,7 +415,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
       </div>
 
       {/* Executive KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
+      <div className="dashboard-grid" style={{ marginBottom: 0 }}>
         <div
           className="glass-panel"
           style={{ padding: '18px', borderLeft: '4px solid #2563EB', cursor: 'pointer' }}
@@ -536,7 +536,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
               Office Hours (09:00–20:00): <strong>{summary.officeHoursPct}%</strong> • Unique IPs: <strong>{summary.uniqueIps.toLocaleString()}</strong>
             </span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '10px' }}>
+          <div className="responsive-cards-grid">
             {analysis.insights.map(ins => (
               <div
                 key={ins.id}
@@ -599,7 +599,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
       {activeTab === 'overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           {/* Daily Trend + Hourly Pattern */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '18px' }}>
+          <div className="responsive-charts-grid">
             <div className="glass-panel" style={{ padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <div>
@@ -667,7 +667,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
           </div>
 
           {/* Top 8 vs Bottom 8 Districts + OS/Browser Breakdown */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '18px' }}>
+          <div className="responsive-cards-grid">
             <div className="glass-panel" style={{ padding: '20px' }}>
               <h4 style={{ fontSize: '0.96rem', fontWeight: '700', marginBottom: '12px', color: '#047857' }}>
                 Top Performing Districts (Attendance %)
@@ -1065,7 +1065,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
           </div>
 
           {/* Legacy Browsers + After-Hours Events */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '18px' }}>
+          <div className="responsive-charts-grid">
             <div className="glass-panel" style={{ padding: '20px' }}>
               <h4 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Monitor size={17} color="#DC2626" />
@@ -1279,7 +1279,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
               maxHeight: '88vh',
               overflowY: 'auto',
               background: '#FFFFFF',
-              padding: '24px',
+              padding: '20px',
               display: 'flex',
               flexDirection: 'column',
               gap: '16px'
@@ -1306,7 +1306,7 @@ export default function LoginActivityDashboard({ data = [], reportTitle = 'Login
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>
+            <div className="dashboard-grid" style={{ marginBottom: 0 }}>
               <div style={{ padding: '10px 12px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid var(--border-color)' }}>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', fontWeight: '700' }}>ATTENDANCE</div>
                 <div style={{ fontSize: '1.25rem', fontWeight: '800' }}>{selectedDistrictModal.compliancePct}%</div>

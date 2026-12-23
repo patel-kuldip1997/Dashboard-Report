@@ -155,27 +155,27 @@ const GpsAnalysisDashboard = ({ data }) => {
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', width: '100%', animation: 'fadeIn 0.5s ease-out' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-                <h2 style={{ fontSize: '1.8rem', fontWeight: '700', color: 'var(--text-main)', margin: 0 }}>GPS Data Analytics Dashboard</h2>
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <h2 className="page-title" style={{ margin: 0 }}>GPS Data Analytics Dashboard</h2>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap', width: '100%', maxWidth: '720px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 180px', minWidth: 0 }}>
                         <label style={{ fontSize: '0.85rem', color: '#4b5563', fontWeight: '500' }}>Start Date & Time</label>
                         <input 
                             type="datetime-local" 
                             value={tempStartDate} 
                             onChange={(e) => setTempStartDate(e.target.value)}
-                            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#1f2937', outline: 'none', fontSize: '0.9rem', width: '220px', fontFamily: 'monospace' }}
+                            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#1f2937', outline: 'none', fontSize: '0.9rem', width: '100%', fontFamily: 'monospace' }}
                         />
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 180px', minWidth: 0 }}>
                         <label style={{ fontSize: '0.85rem', color: '#4b5563', fontWeight: '500' }}>End Date & Time</label>
                         <input 
                             type="datetime-local" 
                             value={tempEndDate} 
                             onChange={(e) => setTempEndDate(e.target.value)}
-                            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#1f2937', outline: 'none', fontSize: '0.9rem', width: '220px', fontFamily: 'monospace' }}
+                            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', color: '#1f2937', outline: 'none', fontSize: '0.9rem', width: '100%', fontFamily: 'monospace' }}
                         />
                     </div>
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '20px' }}>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                         <button 
                             className="btn-primary"
                             onClick={() => { setStartDate(tempStartDate); setEndDate(tempEndDate); }}
@@ -195,7 +195,7 @@ const GpsAnalysisDashboard = ({ data }) => {
             </div>
 
             {/* Summary Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px' }}>
+            <div className="dashboard-grid">
                 <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '10px', borderLeft: '4px solid #3b82f6' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
                         <Truck size={18} color="#3b82f6" />
@@ -231,8 +231,8 @@ const GpsAnalysisDashboard = ({ data }) => {
 
             {/* Main Content Area */}
             <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-                    <div style={{ display: 'flex', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                         <button 
                             className={`btn-${activeTab === 'vehicles' ? 'primary' : 'secondary'}`} 
                             onClick={() => setActiveTab('vehicles')}
@@ -254,7 +254,7 @@ const GpsAnalysisDashboard = ({ data }) => {
                         </button>
                     </div>
 
-                    <div style={{ position: 'relative', width: '300px' }}>
+                    <div style={{ position: 'relative', width: 'min(100%, 300px)', flex: '1 1 220px', maxWidth: '340px' }}>
                         <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                         <input 
                             type="text" 

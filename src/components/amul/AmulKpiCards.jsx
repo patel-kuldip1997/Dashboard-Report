@@ -71,12 +71,7 @@ export default function AmulKpiCards({ kpis }) {
   ];
 
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-      gap: '16px',
-      marginBottom: '24px'
-    }}>
+    <div className="dashboard-grid" style={{ marginBottom: '24px' }}>
       {cards.map((c, i) => {
         const IconComp = c.icon;
         return (

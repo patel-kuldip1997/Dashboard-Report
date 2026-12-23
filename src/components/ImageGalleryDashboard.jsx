@@ -1202,12 +1202,7 @@ export default function ImageGalleryDashboard({ data, rawData }) {
       </div>
 
       {/* KPI Cards Row */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
-        gap: '12px',
-        marginBottom: '16px'
-      }}>
+      <div className="dashboard-grid" style={{ marginBottom: '16px' }}>
         <div
           className="ig-kpi-card"
           onClick={() => setPhotoTypeFilter('All')}
@@ -1301,8 +1296,8 @@ export default function ImageGalleryDashboard({ data, rawData }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
             {/* Search & Dropdowns */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '9px', flexWrap: 'wrap', flex: 1, minWidth: '280px' }}>
-              <div style={{ position: 'relative', minWidth: '220px', flex: '1 1 220px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '9px', flexWrap: 'wrap', flex: '1 1 240px', minWidth: 0 }}>
+              <div style={{ position: 'relative', minWidth: 0, flex: '1 1 200px' }}>
                 <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }} />
                 <input
                   type="text"
@@ -2194,7 +2189,7 @@ export default function ImageGalleryDashboard({ data, rawData }) {
 
             <div style={{ marginBottom: '16px' }}>
               <div style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-main)', marginBottom: '8px' }}>Photos Per Page</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(95px, 1fr))', gap: '8px' }}>
                 {[
                   { id: '1x1', label: '1 Photo' },
                   { id: '2x2', label: '4 (2×2)' },
@@ -2223,7 +2218,7 @@ export default function ImageGalleryDashboard({ data, rawData }) {
 
             <div style={{ marginBottom: '22px' }}>
               <div style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-main)', marginBottom: '8px' }}>Page Orientation</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div className="responsive-pillar-stats" style={{ gap: '10px' }}>
                 <button
                   onClick={() => setPdfOrientation('portrait')}
                   style={{

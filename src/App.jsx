@@ -332,25 +332,28 @@ function MultiSelectDropdown({ options, selected, onChange, placeholder }) {
   };
 
   return (
-    <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block', minWidth: '180px' }}>
+    <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block', flex: '1 1 160px', minWidth: 0, maxWidth: '100%' }}>
       <div 
         className="btn-secondary"
-        style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+        style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}
         onClick={() => setIsOpen(!isOpen)}
       >
-        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '160px' }}>
           {placeholder}: {isAllSelected ? 'All' : `${activeSelected.length} Selected`}
         </span>
-        <ChevronDown size={16} style={{ marginLeft: '8px' }} />
+        <ChevronDown size={16} style={{ marginLeft: '8px', flexShrink: 0 }} />
       </div>
       
       {isOpen && (
-        <div style={{
-          position: 'absolute', top: '100%', left: 0, marginTop: '4px', zIndex: 100,
-          background: 'var(--bg-panel)', border: '1px solid rgba(255,255,255,0.1)',
-          borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.5)', width: '250px',
-          padding: '8px'
-        }}>
+        <div
+          className="dropdown-popover-panel"
+          style={{
+            position: 'absolute', top: '100%', left: 0, marginTop: '4px', zIndex: 100,
+            background: 'var(--bg-panel-solid, #ffffff)', border: '1px solid var(--border-color)',
+            borderRadius: '8px', boxShadow: 'var(--shadow-lg)', width: '250px',
+            padding: '8px', color: 'var(--text-main)'
+          }}
+        >
           <div style={{ position: 'relative', marginBottom: '8px' }}>
             <Search size={14} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input 
@@ -360,14 +363,14 @@ function MultiSelectDropdown({ options, selected, onChange, placeholder }) {
               onChange={(e) => setSearch(e.target.value)}
               style={{
                 width: '100%', padding: '6px 8px 6px 28px', borderRadius: '4px',
-                background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.1)',
-                color: 'white', outline: 'none'
+                background: 'var(--bg-input, #f8fafc)', border: '1px solid var(--border-color)',
+                color: 'var(--text-main)', outline: 'none'
               }}
             />
           </div>
           
           <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
-            <label style={{ display: 'flex', alignItems: 'center', padding: '6px', cursor: 'pointer', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', padding: '6px', cursor: 'pointer', borderBottom: '1px solid var(--border-subtle)' }}>
               <input 
                 type="checkbox" 
                 checked={isAllSelected}
@@ -490,7 +493,7 @@ function LRFilterDropdown({ options = [], selected, onChange, lrMode = 'all', on
   const displayedOptions = filteredOptions.slice(0, 150);
 
   return (
-    <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block', minWidth: '180px' }}>
+    <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block', flex: '1 1 160px', minWidth: 0, maxWidth: '100%' }}>
       <div 
         className="btn-secondary"
         style={{ 
@@ -498,24 +501,28 @@ function LRFilterDropdown({ options = [], selected, onChange, lrMode = 'all', on
           display: 'flex', 
           justifyContent: 'space-between', 
           alignItems: 'center',
+          width: '100%',
           borderColor: lrMode !== 'all' ? badgeColor : undefined
         }}
         onClick={() => setIsOpen(!isOpen)}
         title="Filter by LR Number or Exclude Blank LR"
       >
-        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '150px', color: badgeColor, fontWeight: lrMode !== 'all' ? '600' : 'normal' }}>
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '160px', color: badgeColor, fontWeight: lrMode !== 'all' ? '600' : 'normal' }}>
           {labelText}
         </span>
         <ChevronDown size={16} style={{ marginLeft: '8px', flexShrink: 0 }} />
       </div>
 
       {isOpen && (
-        <div style={{
-          position: 'absolute', top: '100%', left: 0, marginTop: '4px', zIndex: 110,
-          background: 'var(--bg-panel)', border: '1px solid rgba(255,255,255,0.15)',
-          borderRadius: '8px', boxShadow: '0 8px 24px rgba(0,0,0,0.5)', width: '280px',
-          padding: '10px'
-        }}>
+        <div
+          className="dropdown-popover-panel"
+          style={{
+            position: 'absolute', top: '100%', left: 0, marginTop: '4px', zIndex: 110,
+            background: 'var(--bg-panel-solid, #ffffff)', border: '1px solid var(--border-color)',
+            borderRadius: '8px', boxShadow: 'var(--shadow-lg)', width: '280px',
+            padding: '10px', color: 'var(--text-main)'
+          }}
+        >
           <div style={{ marginBottom: '10px' }}>
             <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase' }}>
               LR Filter Option
@@ -1317,7 +1324,7 @@ function App() {
   }, [rawData, dcMonthFilter, dcDateFilter, activeReport]);
 
   // Responsive Sidebar States
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 1024);
   const [millerMenuOpen, setMillerMenuOpen] = useState(true);
   const [firstMileMenuOpen, setFirstMileMenuOpen] = useState(true);
   const [lastMileMenuOpen, setLastMileMenuOpen] = useState(true);
@@ -1343,6 +1350,22 @@ function App() {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  useEffect(() => {
+    if (isMobile && sidebarOpen) {
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape') setSidebarOpen(false);
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        document.body.style.overflow = '';
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+    document.body.style.overflow = '';
+    return undefined;
+  }, [isMobile, sidebarOpen]);
 
   const calculatePendingDays = (dateString) => {
     if (!dateString) return '';
@@ -5439,15 +5462,15 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
         {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'first-mile-vehicle-registered' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts') && (
           <>
             <div className="page-header">
-              <div style={{ flex: 1, maxWidth: '72%' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <div style={{ position: 'relative', flex: 1, minWidth: '280px' }}>
+                  <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 0 }}>
                     <input 
                       type="text" 
                       value={reportTitle} 
                       onChange={(e) => setReportTitle(e.target.value)}
                       style={{
-                        fontSize: '1.65rem',
+                        fontSize: 'clamp(1.15rem, 3.6vw, 1.65rem)',
                         fontWeight: '700',
                         color: 'var(--text-main)',
                         background: 'transparent',
@@ -5899,10 +5922,10 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               </div>
             )}
             {!isLoading && rawData.length === 0 && activeReport === 'last-mile-epod' && (
-              <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', width: '100%' }}>
+              <div className="responsive-upload-row">
                 <div 
                   className={`upload-area ${isDragging ? 'active' : ''} glass-panel`}
-                  style={{ flex: 1, minWidth: '300px', cursor: 'pointer' }}
+                  style={{ cursor: 'pointer', marginBottom: 0 }}
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={(e) => handleDrop(e, { customConfig: activeReport })}
@@ -5922,7 +5945,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
 
                 <div 
                   className="upload-area glass-panel"
-                  style={{ flex: 1, minWidth: '300px', cursor: 'pointer', borderColor: godownMasterFileName ? 'rgba(16, 185, 129, 0.4)' : undefined }}
+                  style={{ cursor: 'pointer', marginBottom: 0, borderColor: godownMasterFileName ? 'rgba(16, 185, 129, 0.4)' : undefined }}
                   onClick={() => godownMasterUploadRef.current?.click()}
                 >
                   <input 
@@ -5961,9 +5984,9 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
 
             {!isLoading && rawData.length === 0 && activeReport === 'eta-route' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
-                <div className="glass-panel" style={{ padding: '24px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                    <h3 style={{ fontSize: '1.2rem', color: 'var(--text-main)', fontWeight: '600', margin: 0 }}>Google Maps Configuration</h3>
+                <div className="glass-panel" style={{ padding: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+                    <h3 style={{ fontSize: '1.15rem', color: 'var(--text-main)', fontWeight: '600', margin: 0 }}>Google Maps Configuration</h3>
                     <a href="/ETA_Route_Template.xlsx" download className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '6px', textDecoration: 'none', padding: '6px 12px', fontSize: '0.9rem' }}>
                       <FileSpreadsheet size={16} />
                       Download Sample File
@@ -6019,10 +6042,10 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
             )}
             
             {!isLoading && rawData.length === 0 && (activeReport === 'lifting-report' || activeReport === 'last-mile-commodity') && (
-              <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', width: '100%' }}>
+              <div className="responsive-upload-row">
                 <div 
                   className="upload-area glass-panel"
-                  style={{ flex: 1, minWidth: '300px' }}
+                  style={{ marginBottom: 0 }}
                   onClick={() => mainLiftingRef.current?.click()}
                 >
                   <input type="file" multiple ref={mainLiftingRef} onChange={e => setMainLiftingFile(e.target.files[0])} accept=".xlsx, .xls, .csv" style={{ display: 'none' }} />
@@ -6035,7 +6058,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
 
                 <div 
                   className="upload-area glass-panel"
-                  style={{ flex: 1, minWidth: '300px' }}
+                  style={{ marginBottom: 0 }}
                   onClick={() => trackLiftingRef.current?.click()}
                 >
                   <input type="file" multiple ref={trackLiftingRef} onChange={e => setTrackLiftingFile(e.target.files[0])} accept=".xlsx, .xls, .csv" style={{ display: 'none' }} />
@@ -6047,8 +6070,8 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                 </div>
                 
                 {(mainLiftingFile) && (
-                   <div style={{ width: '100%', textAlign: 'center', marginTop: '16px' }}>
-                      <button className="btn-primary" onClick={handleProcessLiftingFiles} style={{ padding: '14px 40px', fontSize: '1.2rem' }}>
+                   <div style={{ gridColumn: '1 / -1', textAlign: 'center', marginTop: '8px' }}>
+                      <button className="btn-primary" onClick={handleProcessLiftingFiles} style={{ padding: '14px 40px', fontSize: '1.1rem', maxWidth: '100%' }}>
                         Generate Report
                       </button>
                    </div>
@@ -6059,7 +6082,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
             {!isLoading && rawData.length > 0 && (
               <>
               {activeReport === 'lifting-report' && liftingTab === 'summary' && displayData.length > 0 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+                <div className="dashboard-grid" style={{ marginBottom: '24px' }}>
                    {(() => {
                      const grandTotal = displayData.find(r => r.isGrandTotal) || {};
                      return (
@@ -6087,7 +6110,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               )}
               
               {activeReport === 'multi-trip-analysis' && displayData.length > 0 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+                <div className="dashboard-grid" style={{ marginBottom: '24px' }}>
                    {(() => {
                      const subtotalRows = displayData.filter(r => r.isSubtotal);
                      const totalVehicles = subtotalRows.length;
@@ -6120,7 +6143,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               )}
               
               {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown') && displayData.length > 0 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+                <div className="dashboard-grid" style={{ marginBottom: '24px' }}>
                   <div className="glass-panel" onClick={() => setFilterStatus('All')} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '8px', borderLeft: '4px solid #3b82f6', cursor: 'pointer', transition: 'all 0.2s' }} title="Click to filter All Trips">
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: '600' }}>Total Trips Analyzed</span>
                     <span style={{ fontSize: '2rem', fontWeight: '600', color: 'var(--text-main)', lineHeight: '1' }}>{filterCounts.all}</span>
@@ -6153,17 +6176,17 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               ) : activeReport === 'image-gallery' ? (
                 <ImageGalleryDashboard data={displayData} rawData={rawData} />
               ) : (
-              <div className="glass-panel" style={{ padding: '24px' }}>
+              <div className="glass-panel" style={{ padding: isMobile ? '12px' : '24px' }}>
                 <div className="filter-bar">
-                  <h3 style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '1.2rem', fontWeight: '600' }}>
-                    <FileSpreadsheet size={22} className="logo-icon" />
+                  <h3 style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '1.15rem', fontWeight: '600' }}>
+                    <FileSpreadsheet size={20} className="logo-icon" />
                     Report Preview
                   </h3>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
                     
                     {/* Global Search Bar */}
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: isMobile ? '100%' : 'auto', flex: isMobile ? '1 1 100%' : '0 1 auto' }}>
                       <Search size={16} style={{ position: 'absolute', left: '10px', color: 'var(--text-muted)' }} />
                       <input 
                         type="text" 
@@ -6203,10 +6226,10 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                           onChange={setTpDateFilter} 
                         />
                         {activeReport === 'vehicle-assigned' && (
-                           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                              <input type="date" value={vaStartDate} onChange={e => setVaStartDate(e.target.value)} style={{ padding: '8px', borderRadius: '4px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)' }} title="Start Date" />
+                           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
+                              <input type="date" value={vaStartDate} onChange={e => setVaStartDate(e.target.value)} style={{ padding: '8px', borderRadius: '4px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)', flex: isMobile ? '1 1 130px' : '0 0 auto' }} title="Start Date" />
                               <span style={{ color: 'var(--text-muted)' }}>to</span>
-                              <input type="date" value={vaEndDate} onChange={e => setVaEndDate(e.target.value)} style={{ padding: '8px', borderRadius: '4px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)' }} title="End Date" />
+                              <input type="date" value={vaEndDate} onChange={e => setVaEndDate(e.target.value)} style={{ padding: '8px', borderRadius: '4px', border: '1px solid var(--border-color)', outline: 'none', background: 'var(--bg-main)', color: 'var(--text-main)', flex: isMobile ? '1 1 130px' : '0 0 auto' }} title="End Date" />
                            </div>
                         )}
                        </div>
@@ -6913,10 +6936,10 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
 
         {/* History View */}
         {activeReport === 'history' && (
-          <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
-            <div className="page-header" style={{ marginBottom: '24px' }}>
-               <h2 style={{ fontSize: '1.8rem', fontWeight: '700', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                 <History size={28} style={{ color: 'var(--accent-primary)' }} />
+          <div className="history-page-wrap">
+            <div className="page-header" style={{ marginBottom: '20px' }}>
+               <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: 0 }}>
+                 <History size={24} style={{ color: 'var(--accent-primary)' }} />
                  Saved Reports History
                </h2>
             </div>
@@ -7278,23 +7301,14 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
       </div>
       
       {toastConfig.isOpen && (
-        <div style={{
-          position: 'fixed',
-          bottom: '20px',
-          right: '20px',
-          backgroundColor: toastConfig.type === 'error' ? '#ef4444' : '#10b981',
-          color: '#fff',
-          padding: '16px 24px',
-          borderRadius: '12px',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          zIndex: 9999,
-          animation: 'butterflyIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)'
-        }}>
-          {toastConfig.type === 'error' ? <AlertCircle size={24} /> : <CheckCircle size={24} />}
-          <span style={{ fontWeight: '600', fontSize: '1.05rem', letterSpacing: '0.3px' }}>{toastConfig.message}</span>
+        <div
+          className="app-toast"
+          style={{
+            backgroundColor: toastConfig.type === 'error' ? '#ef4444' : '#10b981'
+          }}
+        >
+          {toastConfig.type === 'error' ? <AlertCircle size={22} style={{ flexShrink: 0 }} /> : <CheckCircle size={22} style={{ flexShrink: 0 }} />}
+          <span style={{ fontWeight: '600', fontSize: '0.95rem', letterSpacing: '0.2px' }}>{toastConfig.message}</span>
           <style>{`@keyframes butterflyIn { 0% { transform: translateY(100px) scale(0.8) rotate(5deg); opacity: 0; } 100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; } }`}</style>
         </div>
       )}

@@ -474,7 +474,7 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
       </div>
 
       {/* KPI Strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '14px' }}>
+      <div className="dashboard-grid" style={{ marginBottom: 0 }}>
         <div className="glass-panel" style={{ padding: '18px', borderLeft: '4px solid #2563EB', cursor: 'pointer' }} onClick={() => setActiveTab('config')}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
             <span style={{ fontSize: '0.73rem', fontWeight: '700', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Total Alert Triggers</span>
@@ -561,7 +561,7 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
             <Activity size={18} color="var(--accent-primary)" />
             <h3 style={{ fontSize: '1rem', fontWeight: '700', margin: 0 }}>What Was Identified in This LM Alerts Dump</h3>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '10px' }}>
+          <div className="responsive-cards-grid">
             {analysis.insights.map(ins => (
               <div key={ins.id} style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(255,255,255,0.88)', border: '1px solid var(--border-color)', fontSize: '0.82rem', lineHeight: 1.45 }}>
                 <div style={{ fontWeight: '700', color: 'var(--text-main)', marginBottom: '3px' }}>{ins.title}</div>
@@ -703,7 +703,7 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
           </div>
 
           {/* Charts */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '18px' }}>
+          <div className="responsive-charts-grid">
             <div className="glass-panel" style={{ padding: '20px' }}>
               <h4 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '4px' }}>Hourly Alert Trigger Volume (24h)</h4>
               <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
@@ -1288,7 +1288,7 @@ export default function LmAlertsDashboard({ data = [], reportTitle = 'LM Alerts 
                           ))}
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', background: 'rgba(15, 23, 42, 0.03)', padding: '8px', borderRadius: '8px' }}>
+                        <div className="responsive-pillar-stats" style={{ gap: '6px', background: 'rgba(15, 23, 42, 0.03)', padding: '8px', borderRadius: '8px' }}>
                           <div>
                             <div style={{ fontSize: '0.67rem', color: 'var(--text-dim)', fontWeight: '600' }}>Incidents</div>
                             <div style={{ fontSize: '0.88rem', fontWeight: '800', color: '#1D4ED8' }}>{t.uniqueEvents}</div>
