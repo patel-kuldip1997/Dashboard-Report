@@ -8,6 +8,7 @@ const reportNames = {
   'godown-to-miller': 'Godown to Miller Trips',
   'miller-to-godown': 'Miller to Godown Trips',
   'lifting-report': 'Lifting Analysis',
+  'lifting-against-allotment': 'Lifting Against Allotment',
   'last-mile-epod': 'Last Mile EPOD',
   'eta-route': 'ETA Route Adherence',
   'vehicle-assigned': 'Vehicle Assigned',

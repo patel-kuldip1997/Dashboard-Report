@@ -17,6 +17,8 @@ import { exportLoginActivityExcel, exportLoginActivityPDF } from './utils/loginA
 import LmAlertsDashboard from './components/LmAlertsDashboard';
 import LastMileInsightDashboard from './components/LastMileInsightDashboard';
 import { exportLastMileInsightAllExcel, exportLastMileInsightFullPDF } from './utils/lastMileInsightExports';
+import LiftingAgainstAllotmentDashboard from './components/LiftingAgainstAllotmentDashboard';
+import { exportLiftingAllotmentExcel, exportLiftingAllotmentPDF } from './utils/liftingAllotmentExports';
 import { analyzeLmAlerts } from './utils/lmAlertsProcessor';
 import { exportLmAlertsExcel, exportLmAlertsPDF } from './utils/lmAlertsExports';
 import LastMileTripsSummary from './components/LastMileTripsSummary';
@@ -284,6 +286,17 @@ const DEFAULT_LAST_MILE_INSIGHT_CONFIG = [
   { id: 'fpsName', label: 'FPS Name', visible: true },
   { id: 'lrNumber', label: 'LR Number', visible: true },
   { id: 'epodStatus', label: 'EPOD Status', visible: true }
+];
+
+const DEFAULT_LIFTING_ALLOTMENT_CONFIG = [
+  { id: 'roId', label: 'RO ID', visible: true },
+  { id: 'roNumber', label: 'RO Number', visible: true },
+  { id: 'roMonth', label: 'RO Month', visible: true },
+  { id: 'tpDate', label: 'TP Date', visible: true },
+  { id: 'district', label: 'District', visible: true },
+  { id: 'commodity', label: 'Commodity', visible: true },
+  { id: 'totalRoQty', label: 'Total RO Qty (MT)', visible: true },
+  { id: 'finalQtyAllocated', label: 'Final Qty Allocated (MT)', visible: true }
 ];
 
 const DEFAULT_LAST_MILE_IMEI_CONFIG = [
@@ -1109,6 +1122,8 @@ function App() {
       return "LM Alerts Configuration & Event ID Analysis";
     } else if (reportKey === 'last-mile-insight') {
       return "GSCSCL Last Mile Insight Command Center";
+    } else if (reportKey === 'lifting-against-allotment') {
+      return "First Mile - Lifting Against Allotment";
     } else if (reportKey === 'first-mile-vehicle-registered') {
       if (tab === 'vehicles') return "First Mile - Vehicle Registered & RO4 Usage (Vehicle-Wise)";
       if (tab === 'count-summary') return "First Mile - Vehicle Registered & RO4 Usage (Count Summary)";
@@ -1220,6 +1235,7 @@ function App() {
     else if (activeReport === 'login-activity') defaultConf = [...DEFAULT_LOGIN_ACTIVITY_CONFIG];
     else if (activeReport === 'lm-alerts') defaultConf = [...DEFAULT_LM_ALERTS_CONFIG];
     else if (activeReport === 'last-mile-insight') defaultConf = [...DEFAULT_LAST_MILE_INSIGHT_CONFIG];
+    else if (activeReport === 'lifting-against-allotment') defaultConf = [...DEFAULT_LIFTING_ALLOTMENT_CONFIG];
     else if (activeReport === 'first-mile-vehicle-registered') defaultConf = fmVehicleTab === 'vehicles' ? [...DEFAULT_FM_VEHICLE_DETAIL_CONFIG] : (fmVehicleTab === 'count-summary' ? [...DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG] : [...DEFAULT_FM_VEHICLE_SUMMARY_CONFIG]);
     
     // Inject custom dynamic columns from localStorage configuration
@@ -2683,7 +2699,7 @@ function App() {
        return filtered;
     }
 
-    if (activeReport === 'eta-route' || activeReport === 'penalty-epod' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts' || activeReport === 'last-mile-insight') {
+    if (activeReport === 'eta-route' || activeReport === 'penalty-epod' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts' || activeReport === 'last-mile-insight' || activeReport === 'lifting-against-allotment') {
        return filtered;
     }
 
@@ -3432,6 +3448,11 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
       return;
     }
 
+    if (activeReport === 'lifting-against-allotment') {
+      exportLiftingAllotmentExcel(rawData, reportTitle, '', rawData);
+      return;
+    }
+
     const wb = XLSX.utils.book_new();
 
     if (activeReport === 'last-mile-vehicle-assigned' && lmVehicleSummaryStats.filteredLRs.length > 0) {
@@ -3992,7 +4013,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
       if (filteredLiftingData.length === 0) return;
       if (activeReport !== 'lifting-report' && filteredLastMileData.length === 0) return;
     } else if (displayData.length === 0) return;
-    const defaultForReport = (activeReport === 'lifting-report' || activeReport === 'vehicle-assigned' || (activeReport === 'first-mile-vehicle-registered' && fmVehicleTab !== 'count-summary') || activeReport === 'multi-trip-analysis' || activeReport === 'last-mile-imei' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'last-mile-commodity' || activeReport === 'last-mile-insight' || activeReport === 'ro-allocation-dsm' || activeReport === 'login-activity' || activeReport === 'lm-alerts' || visibleColumns.length > 7) ? 'landscape' : 'portrait';
+    const defaultForReport = (activeReport === 'lifting-report' || activeReport === 'lifting-against-allotment' || activeReport === 'vehicle-assigned' || (activeReport === 'first-mile-vehicle-registered' && fmVehicleTab !== 'count-summary') || activeReport === 'multi-trip-analysis' || activeReport === 'last-mile-imei' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'last-mile-commodity' || activeReport === 'last-mile-insight' || activeReport === 'ro-allocation-dsm' || activeReport === 'login-activity' || activeReport === 'lm-alerts' || visibleColumns.length > 7) ? 'landscape' : 'portrait';
     setPdfOrientation(defaultForReport);
     setShowPdfOrientationModal(true);
   };
@@ -4206,6 +4227,13 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
 
     if (activeReport === 'last-mile-insight') {
       exportLastMileInsightFullPDF(rawData, reportTitle, '', {}, {
+        orientation: (selectedOrientation || pdfOrientation) === 'portrait' ? 'portrait' : 'landscape'
+      });
+      return;
+    }
+
+    if (activeReport === 'lifting-against-allotment') {
+      exportLiftingAllotmentPDF(rawData, reportTitle, '', rawData, {
         orientation: (selectedOrientation || pdfOrientation) === 'portrait' ? 'portrait' : 'landscape'
       });
       return;
@@ -5437,6 +5465,13 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                   <span>Lifting Report</span>
                 </div>
                 <div 
+                  className={`nav-item ${activeReport === 'lifting-against-allotment' ? 'active' : ''}`}
+                  onClick={() => handleMenuClick('lifting-against-allotment')}
+                >
+                  <Layers className="nav-icon" size={16} />
+                  <span>Lifting Against Allotment</span>
+                </div>
+                <div 
                   className={`nav-item ${activeReport === 'ro-allocation-dsm' ? 'active' : ''}`}
                   onClick={() => handleMenuClick('ro-allocation-dsm')}
                 >
@@ -5797,7 +5832,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
           )}
 
         {/* Render content based on active report */}
-        {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'first-mile-vehicle-registered' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'last-mile-insight' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts') && (
+        {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'first-mile-vehicle-registered' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'lifting-against-allotment' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'last-mile-insight' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts') && (
           <>
             <div className="page-header">
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -6240,6 +6275,8 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                       ? 'Upload LM Alerts Dump'
                       : activeReport === 'last-mile-insight'
                         ? 'Upload Last Mile Insight Raw Data'
+                      : activeReport === 'lifting-against-allotment'
+                        ? 'Upload First Mile Lifting vs Allotment Raw Data'
                       : activeReport === 'epod-photo-analysis'
                         ? (epodPhotoTab === 'first-mile'
                             ? 'Upload First Mile (RO4) Raw Data'
@@ -6255,6 +6292,8 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                       ? 'Drag and drop your LM Alerts Report (.csv, .xlsx, .xls) dump here or click to browse'
                       : activeReport === 'last-mile-insight'
                         ? 'Drag and drop your FarEye Last Mile dispatch Excel (.xlsx, .xls, .csv) to analyze EPOD %, Aadhaar Verified Members, Geofence Radius & LR-wise DCs'
+                      : activeReport === 'lifting-against-allotment'
+                        ? 'Drag and drop your First Mile Excel (.xlsx, .xls, .csv) — automatically removes _cancel & blank TP Date rows and deduplicates Total RO Quantity(MT) by unique RO ID'
                       : activeReport === 'epod-photo-analysis'
                         ? (epodPhotoTab === 'first-mile'
                             ? 'Drag and drop First Mile RO4 (.csv, .xlsx, .xls) — shows 3 photos: start_trip_photo, end_trip_photo & Godown Manager EPOD'
@@ -6543,6 +6582,8 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                 <LmAlertsDashboard data={rawData} reportTitle={reportTitle} />
               ) : activeReport === 'last-mile-insight' ? (
                 <LastMileInsightDashboard data={rawData} reportTitle={reportTitle} />
+              ) : activeReport === 'lifting-against-allotment' ? (
+                <LiftingAgainstAllotmentDashboard data={rawData} reportTitle={reportTitle} />
               ) : activeReport === 'image-gallery' ? (
                 <ImageGalleryDashboard data={displayData} rawData={rawData} />
               ) : (
@@ -7605,6 +7646,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
                     else if (activeReport === 'login-activity') defaultConf = DEFAULT_LOGIN_ACTIVITY_CONFIG;
                     else if (activeReport === 'lm-alerts') defaultConf = DEFAULT_LM_ALERTS_CONFIG;
                     else if (activeReport === 'last-mile-insight') defaultConf = DEFAULT_LAST_MILE_INSIGHT_CONFIG;
+                    else if (activeReport === 'lifting-against-allotment') defaultConf = DEFAULT_LIFTING_ALLOTMENT_CONFIG;
                     else if (activeReport === 'first-mile-vehicle-registered') defaultConf = fmVehicleTab === 'vehicles' ? DEFAULT_FM_VEHICLE_DETAIL_CONFIG : (fmVehicleTab === 'count-summary' ? DEFAULT_FM_VEHICLE_COUNT_SUMMARY_CONFIG : DEFAULT_FM_VEHICLE_SUMMARY_CONFIG);
                     saveConfig(defaultConf.map(c => ({...c})));
                   }}>Reset</button>

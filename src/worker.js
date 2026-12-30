@@ -342,6 +342,14 @@ self.onmessage = async (e) => {
            isValid = false;
            expectedColumns = 'Reference Number, District, GSCSCL Godown, FPS Name, LR Number, EPOD Status';
          }
+       } else if (activeReport === 'lifting-against-allotment') {
+         const cleanH = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+         const hasRoOrRef = headers.some(h => ['roid', 'ronumber', 'referencenumber', 'referenceno', 'tpnumber'].includes(cleanH(h)));
+         const hasAllotOrDist = headers.some(h => ['district', 'commodity', 'tpdate', 'totalroquantitymt', 'finalquantityallocated'].includes(cleanH(h)));
+         if (!hasRoOrRef || !hasAllotOrDist) {
+           isValid = false;
+           expectedColumns = 'Reference Number, RO ID, TP date, District, Commodity, Total RO Quantity(MT), Final Quantity Allocated, ro_month';
+         }
        } else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') {
             // Very lenient validation for EPOD photo analysis & Image Gallery
             isValid = true;
@@ -481,6 +489,14 @@ self.onmessage = async (e) => {
          if (!hasRef || !hasDistOrGodown) {
            isValid = false;
            expectedColumns = 'Reference Number, District, GSCSCL Godown, FPS Name, LR Number, EPOD Status';
+         }
+       } else if (activeReport === 'lifting-against-allotment') {
+         const cleanH = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+         const hasRoOrRef = headers.some(h => ['roid', 'ronumber', 'referencenumber', 'referenceno', 'tpnumber'].includes(cleanH(h)));
+         const hasAllotOrDist = headers.some(h => ['district', 'commodity', 'tpdate', 'totalroquantitymt', 'finalquantityallocated'].includes(cleanH(h)));
+         if (!hasRoOrRef || !hasAllotOrDist) {
+           isValid = false;
+           expectedColumns = 'Reference Number, RO ID, TP date, District, Commodity, Total RO Quantity(MT), Final Quantity Allocated, ro_month';
          }
        } else if (activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery') {
          isValid = true;
@@ -2038,6 +2054,184 @@ self.onmessage = async (e) => {
         filters: {
           uniqueDistricts: Array.from(uniqueDistricts).sort(),
           uniqueTpDates: Array.from(uniqueDcDates).sort()
+        }
+      });
+      return;
+    }
+
+    if (activeReport === 'lifting-against-allotment') {
+      const totalRawRows = jsonData.length;
+      if (totalRawRows === 0) {
+        self.postMessage({ type: 'error', message: 'The uploaded file is empty (0 rows).' });
+        return;
+      }
+
+      const keySet = new Set([...(firstHeadersRaw || []).map(h => String(h || '').trim()), ...Object.keys(jsonData[0] || {})]);
+      const allKeys = Array.from(keySet).filter(k => k && !k.startsWith('__EMPTY'));
+      const cleanHdr = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      const findKey = (...candidates) => {
+        for (const c of candidates) {
+          const tc = cleanHdr(c);
+          const match = allKeys.find(k => cleanHdr(k) === tc);
+          if (match) return match;
+        }
+        return null;
+      };
+
+      const cleanCell = (val) => {
+        if (val === undefined || val === null) return '';
+        let s = String(val).trim();
+        if (s.startsWith('="') && s.endsWith('"')) s = s.slice(2, -1);
+        else if (s.startsWith('=') && s.length > 1) s = s.slice(1).replace(/^"|"$/g, '');
+        if (!s || s === 'NaN' || s === 'null' || s === 'undefined' || s === 'NaT') return '';
+        return s.trim();
+      };
+
+      const parseNum = (val) => {
+        if (val === undefined || val === null || val === '') return 0;
+        if (typeof val === 'number') return isNaN(val) ? 0 : val;
+        const s = cleanCell(val).replace(/,/g, '');
+        if (!s) return 0;
+        const n = parseFloat(s);
+        return isNaN(n) ? 0 : n;
+      };
+
+      const toDateStr = (val) => {
+        if (val === undefined || val === null || val === '' || val === 'NaT') return '';
+        if (typeof val === 'number') {
+          const p = XLSX.SSF.parse_date_code(val);
+          if (p && p.y) return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+          return '';
+        }
+        const s = cleanCell(val);
+        if (!s || s === '-' || s.toLowerCase() === 'hold' || s.toLowerCase() === 'na' || s.toLowerCase() === 'n/a') return '';
+        const iso = s.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+        const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+        if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+        return '';
+      };
+
+      const kRef = findKey('Reference Number', 'Reference No', 'Ref No');
+      const kFlow = findKey('Current Flow', 'Flow');
+      const kRoId = findKey('RO ID', 'ro_id', 'RO Id');
+      const kRoNo = findKey('RO Number', 'ro_number', 'RO No');
+      const kRoDate = findKey('RO Date', 'ro_date');
+      const kRoLeft = findKey('RO Quantity Left', 'RO Qty Left', 'ro_qty_left');
+      const kRoMonth = findKey('ro_month', 'RO Month', 'Month');
+      const kRoYear = findKey('ro_year', 'RO Year', 'Year');
+      const kTpNo = findKey('TP Number', 'tp_number', 'TP No');
+      const kTpDate = findKey('TP date', 'TP Date', 'tp_date', 'TP Creation Date');
+      const kTpTime = findKey('TP Time', 'tp_time');
+      const kTpMode = findKey('TP Creation Mode', 'tp_creation_mode');
+      const kDist = findKey('District', 'district_name', 'TP District');
+      const kSrcGd = findKey('Source Godown', 'Source Location', 'src_godown');
+      const kDestGd = findKey('Destination Godown', 'Destination Location', 'GSCSCL Godown', 'dest_godown');
+      const kComm = findKey('Commodity', 'commodity_name');
+      const kTotalRoQty = findKey('Total RO Quantity(MT)', 'Total RO Quantity (MT)', 'Total RO Qty(MT)', 'Total RO Qty (MT)', 'Total RO Quantity');
+      const kTrans = findKey('Transporter Name', 'Transporter');
+      const kVeh = findKey('Vehicle Number', 'Vehicle No');
+      const kNetWt = findKey('Net Weight', 'Net Wt');
+      const kIndentQty = findKey('Indent Quantity Allocated(MT)', 'Indent Quantity Allocated (MT)', 'Indent Qty Allocated(MT)');
+      const kFinalQty = findKey('Final Quantity Allocated', 'Final Quantity Allocated(MT)', 'Final Qty Allocated');
+      const kBags = findKey('No. of Bags/ Tin/Carton/Pouch', 'No of Bags', 'Bags', 'No. of Bags');
+      const kEpodStatus = findKey('EPOD status', 'EPOD Status');
+      const kEpodDate = findKey('EPOD Date', 'epod_date');
+
+      let cancelRemoved = 0;
+      let blankTpDateRemoved = 0;
+      const cleanedRows = [];
+      const uniqueDistricts = new Set();
+      const uniqueTpDates = new Set();
+
+      for (let i = 0; i < totalRawRows; i++) {
+        const row = jsonData[i];
+        const refNo = kRef ? cleanCell(row[kRef]) : '';
+
+        // Clean rule 1: Exclude Reference Number containing _cancel (case-insensitive)
+        if (refNo && refNo.toLowerCase().includes('_cancel')) {
+          cancelRemoved++;
+          continue;
+        }
+
+        // Clean rule 2: Exclude blank / invalid TP date rows
+        const rawTpDateVal = kTpDate ? row[kTpDate] : '';
+        const tpDate = toDateStr(rawTpDateVal);
+        if (!tpDate) {
+          blankTpDateRemoved++;
+          continue;
+        }
+
+        const districtRaw = kDist ? cleanCell(row[kDist]) : '';
+        const district = districtRaw || 'UNKNOWN';
+        const commodity = (kComm ? cleanCell(row[kComm]) : '') || 'UNKNOWN';
+        const roId = kRoId ? cleanCell(row[kRoId]) : '';
+        const roNumber = kRoNo ? cleanCell(row[kRoNo]) : '';
+        const roMonthRaw = kRoMonth ? cleanCell(row[kRoMonth]) : '';
+        const roMonth = roMonthRaw && !isNaN(Number(roMonthRaw)) ? String(parseInt(Number(roMonthRaw), 10)) : roMonthRaw;
+        const roYearRaw = kRoYear ? cleanCell(row[kRoYear]) : '';
+        const roYear = roYearRaw && !isNaN(Number(roYearRaw)) ? String(parseInt(Number(roYearRaw), 10)) : roYearRaw;
+
+        if (district !== 'UNKNOWN') uniqueDistricts.add(district);
+        uniqueTpDates.add(tpDate);
+
+        cleanedRows.push({
+          id: i + 1,
+          refNo: refNo || `ROW-${i + 1}`,
+          currentFlow: kFlow ? cleanCell(row[kFlow]) : '',
+          roId: roId || 'N/A',
+          roNumber: roNumber || 'N/A',
+          roDate: kRoDate ? (toDateStr(row[kRoDate]) || cleanCell(row[kRoDate])) : 'N/A',
+          roMonth: roMonth || 'N/A',
+          roYear: roYear || 'N/A',
+          tpNumber: kTpNo ? (cleanCell(row[kTpNo]) || 'N/A') : 'N/A',
+          tpDate,
+          tpTime: kTpTime ? cleanCell(row[kTpTime]) : '',
+          tpCreationMode: kTpMode ? cleanCell(row[kTpMode]) : 'N/A',
+          district,
+          sourceGodown: kSrcGd ? (cleanCell(row[kSrcGd]) || 'N/A') : 'N/A',
+          destinationGodown: kDestGd ? (cleanCell(row[kDestGd]) || 'N/A') : 'N/A',
+          commodity,
+          transporterName: kTrans ? (cleanCell(row[kTrans]) || 'N/A') : 'N/A',
+          vehicleNumber: kVeh ? (cleanCell(row[kVeh]) || 'N/A') : 'N/A',
+          totalRoQty: kTotalRoQty ? parseNum(row[kTotalRoQty]) : 0,
+          roQtyLeft: kRoLeft ? parseNum(row[kRoLeft]) : 0,
+          netWeight: kNetWt ? parseNum(row[kNetWt]) : 0,
+          indentQtyAllocated: kIndentQty ? parseNum(row[kIndentQty]) : 0,
+          finalQtyAllocated: kFinalQty ? parseNum(row[kFinalQty]) : 0,
+          bagsCount: kBags ? Math.round(parseNum(row[kBags])) : 0,
+          epodStatus: kEpodStatus ? (cleanCell(row[kEpodStatus]) || 'PENDING') : 'PENDING',
+          epodDate: kEpodDate ? (toDateStr(row[kEpodDate]) || cleanCell(row[kEpodDate])) : ''
+        });
+
+        if (i % 1000 === 0) {
+          self.postMessage({ type: 'progress', value: Math.round((i / totalRawRows) * 85), status: `Cleaning First Mile TP rows (${i}/${totalRawRows})...` });
+        }
+      }
+
+      if (cleanedRows.length === 0) {
+        self.postMessage({
+          type: 'error',
+          message: `No valid rows remained after cleaning: ${cancelRemoved} "_cancel" rows and ${blankTpDateRemoved} blank TP Date rows were excluded out of ${totalRawRows} total rows.`
+        });
+        return;
+      }
+
+      cleanedRows[0]._cleanMeta = {
+        totalRawRows,
+        cancelRemoved,
+        blankTpDateRemoved,
+        validRows: cleanedRows.length
+      };
+
+      self.postMessage({ type: 'progress', value: 96, status: 'Finalizing Lifting Against Allotment Analytics...' });
+      self.postMessage({
+        type: 'success',
+        data: cleanedRows,
+        filters: {
+          uniqueDistricts: Array.from(uniqueDistricts).sort(),
+          uniqueTpDates: Array.from(uniqueTpDates).sort()
         }
       });
       return;

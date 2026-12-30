@@ -250,6 +250,14 @@ const REPORT_MODULES = [
     icon: Layers
   },
   {
+    id: 'lifting-against-allotment',
+    title: 'Lifting Against Allotment',
+    desc: 'Auto-cleans _cancel & blank TP dates, deduplicates Total RO Quantity(MT) by unique RO ID, with TP Date, RO Month, District & Commodity filters.',
+    category: 'firstMile',
+    categoryLabel: 'First Mile',
+    icon: Layers
+  },
+  {
     id: 'ro-allocation-dsm',
     title: 'RO Allocation (DSM)',
     desc: 'DSM release order allocations, target vs final lifted tonnage and route-wise variance checks.',
