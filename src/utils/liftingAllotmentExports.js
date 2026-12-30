@@ -62,7 +62,7 @@ const buildGrainSheetSpec = (rawRows, grain, filters, unliftedFilter, visibleCol
   const body = rows.map((r) => cols.map((c) => formatCellVal(r, c.id)));
   const totalRow = cols.map((c, idx) => formatTotalCellVal(totals, c.id, idx === 0));
 
-  return { headers, body, totalRow, rowCount: rows.length, totals };
+  return { cols, headers, body, totalRow, rowCount: rows.length, totals };
 };
 
 const TAB_FILE_SUFFIX = {
@@ -192,29 +192,61 @@ export function exportLiftingAllotmentPDF(
   const meta = extractCleaningMeta(rawRows);
   const orientation = options.orientation || (targetTab === 'combined' ? 'landscape' : 'portrait');
   const doc = new jsPDF({ orientation, format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const companyTitle = localStorage.getItem('companyTitle');
-  const brand = companyTitle === null ? 'FarEye Technologies Pvt. Ltd.' : companyTitle;
+  const finalTitle = companyTitle === null ? 'FarEye Technologies Pvt. Ltd.' : companyTitle;
 
   const drawHeader = (sectionTitle) => {
-    const w = doc.internal.pageSize.getWidth();
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(20);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(29, 78, 216);
-    if (brand.trim()) doc.text(pdfText(brand), 12, 13);
+    if (finalTitle.trim() !== '') {
+      doc.text(pdfText(finalTitle), pageWidth / 2, 17, { align: 'center' });
+    }
 
-    doc.setFontSize(14);
-    doc.setTextColor(15, 23, 42);
-    doc.text(pdfText(sectionTitle), 12, 20);
+    const displayTitle = pdfText(sectionTitle);
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    const titleWidth = doc.getTextWidth(displayTitle);
+    const padding = 10;
+    const boxHeight = 8;
+    const boxX = (pageWidth - (titleWidth + padding)) / 2;
+    const boxY = 20;
 
+    doc.setFillColor(240, 240, 240);
+    doc.rect(boxX, boxY, titleWidth + padding, boxHeight, 'F');
+
+    doc.setTextColor(0, 0, 0);
+    doc.text(displayTitle, pageWidth / 2, 26, { align: 'center' });
+
+    doc.setLineWidth(0.5);
+    doc.setDrawColor(200, 200, 200);
+    doc.line(10, 31, pageWidth - 10, 31);
+  };
+
+  const drawWatermarkAndFooter = (data) => {
+    doc.setGState(new doc.GState({ opacity: 0.15 }));
+    doc.setFontSize(80);
+    doc.setTextColor(150, 150, 150);
+    doc.setFont('helvetica', 'bold');
+    const defaultWatermark = companyTitle === null ? 'FarEye' : (companyTitle ? companyTitle.split(' ')[0] : '');
+    if (defaultWatermark.trim() !== '') {
+      doc.text(pdfText(defaultWatermark), (pageWidth - doc.getTextWidth(defaultWatermark)) / 2, pageHeight / 2);
+    }
+    doc.setGState(new doc.GState({ opacity: 1.0 }));
+    doc.setLineWidth(0.5);
+    doc.setDrawColor(200, 200, 200);
+    doc.line(10, pageHeight - 13, pageWidth - 10, pageHeight - 13);
+
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.2);
-    doc.setTextColor(71, 85, 105);
-    const sub = `Cleaned Valid TPs: ${meta.validRows} (Excluded _cancel: ${meta.cancelRemoved}, Blank TP Date: ${meta.blankTpDateRemoved})${filterNote ? ` | ${filterNote}` : ''}`;
-    doc.text(pdfText(sub), 12, 25.5);
+    doc.setTextColor(100, 100, 100);
+    const footerInfo = `Cleaned: ${meta.validRows} TPs (Excluded _cancel: ${meta.cancelRemoved}, Blank TP Date: ${meta.blankTpDateRemoved})${filterNote ? ` | ${filterNote}` : ''}`;
+    doc.text(pdfText(footerInfo), 10, pageHeight - 8);
 
-    doc.setDrawColor(203, 213, 225);
-    doc.setLineWidth(0.4);
-    doc.line(12, 28, w - 12, 28);
+    doc.setFontSize(9);
+    doc.text('Page ' + data.pageNumber, pageWidth - 10, pageHeight - 8, { align: 'right' });
   };
 
   const includeWheat = targetTab === 'all' || targetTab === 'wheat';
@@ -233,18 +265,38 @@ export function exportLiftingAllotmentPDF(
     const spec = buildGrainSheetSpec(rawRows, grain, filters, unliftedFilter, visibleColumns);
     const bodyRows = [...spec.body, spec.totalRow].map((r) => r.map((c) => pdfText(c)));
 
+    const columnStyles = {};
+    spec.cols.forEach((col, idx) => {
+      columnStyles[idx] = { halign: col.id === 'district' ? 'left' : 'center' };
+    });
+
     autoTable(doc, {
-      startY: 32,
+      startY: 36,
       head: [spec.headers.map((h) => pdfText(h))],
       body: bodyRows,
       theme: 'grid',
-      styles: { fontSize: 8.2, cellPadding: 2.5, textColor: [15, 23, 42] },
-      headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontStyle: 'bold' },
-      margin: { left: 10, right: 10, top: 32 },
+      styles: {
+        fontSize: spec.cols.length > 7 ? 7.2 : 8.5,
+        cellPadding: 2.2,
+        textColor: [0, 0, 0],
+        lineColor: [0, 0, 0],
+        lineWidth: 0.1
+      },
+      headStyles: {
+        fillColor: [180, 198, 231],
+        textColor: [0, 0, 0],
+        fontStyle: 'bold',
+        halign: 'center',
+        valign: 'middle'
+      },
+      columnStyles,
+      margin: { left: 10, right: 10, top: 36, bottom: 18 },
+      didDrawPage: drawWatermarkAndFooter,
       didParseCell: (data) => {
         if (data.row.index === bodyRows.length - 1 && data.section === 'body') {
           data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fillColor = [226, 232, 240];
+          data.cell.styles.fillColor = [217, 217, 217];
+          data.cell.styles.textColor = [0, 0, 0];
         }
       }
     });
@@ -271,28 +323,48 @@ export function exportLiftingAllotmentPDF(
         ]
       ];
 
+      const combColumnStyles = { 0: { halign: 'left' } };
+      for (let i = 1; i <= metricCols.length * 2; i++) {
+        combColumnStyles[i] = { halign: 'center' };
+      }
+
       autoTable(doc, {
-        startY: 32,
+        startY: 36,
         head: [
           [
-            { content: 'District', rowSpan: 2, styles: { valign: 'middle' } },
-            { content: 'WHEAT', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [217, 119, 6] } },
-            { content: 'RICE', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [5, 150, 105] } }
+            { content: 'District', rowSpan: 2, styles: { valign: 'middle', fillColor: [180, 198, 231], textColor: [0, 0, 0] } },
+            { content: 'WHEAT', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [252, 228, 214], textColor: [0, 0, 0] } },
+            { content: 'RICE', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [226, 239, 218], textColor: [0, 0, 0] } }
           ],
           [
-            ...metricCols.map((c) => pdfText(c.label)),
-            ...metricCols.map((c) => pdfText(c.label))
+            ...metricCols.map((c) => ({ content: pdfText(c.label), styles: { fillColor: [255, 242, 204], textColor: [0, 0, 0] } })),
+            ...metricCols.map((c) => ({ content: pdfText(c.label), styles: { fillColor: [226, 239, 218], textColor: [0, 0, 0] } }))
           ]
         ],
         body: bodyRows,
         theme: 'grid',
-        styles: { fontSize: 7.2, cellPadding: 2, textColor: [15, 23, 42] },
-        headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontStyle: 'bold' },
-        margin: { left: 10, right: 10, top: 32 },
+        styles: {
+          fontSize: 7.5,
+          cellPadding: 2,
+          textColor: [0, 0, 0],
+          lineColor: [0, 0, 0],
+          lineWidth: 0.1
+        },
+        headStyles: {
+          fillColor: [180, 198, 231],
+          textColor: [0, 0, 0],
+          fontStyle: 'bold',
+          halign: 'center',
+          valign: 'middle'
+        },
+        columnStyles: combColumnStyles,
+        margin: { left: 10, right: 10, top: 36, bottom: 18 },
+        didDrawPage: drawWatermarkAndFooter,
         didParseCell: (data) => {
           if (data.row.index === bodyRows.length - 1 && data.section === 'body') {
             data.cell.styles.fontStyle = 'bold';
-            data.cell.styles.fillColor = [226, 232, 240];
+            data.cell.styles.fillColor = [217, 217, 217];
+            data.cell.styles.textColor = [0, 0, 0];
           }
         }
       });
