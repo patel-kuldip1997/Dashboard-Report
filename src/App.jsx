@@ -3373,7 +3373,8 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
         },
         laaUnliftedFilter,
         visibleColumns,
-        fParts.join(' | ')
+        fParts.join(' | '),
+        { activeTab: laaTab }
       );
       return;
     }
@@ -3938,7 +3939,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
       if (filteredLiftingData.length === 0) return;
       if (activeReport !== 'lifting-report' && filteredLastMileData.length === 0) return;
     } else if (displayData.length === 0) return;
-    const defaultForReport = (activeReport === 'lifting-report' || activeReport === 'lifting-against-allotment' || activeReport === 'vehicle-assigned' || (activeReport === 'first-mile-vehicle-registered' && fmVehicleTab !== 'count-summary') || activeReport === 'multi-trip-analysis' || activeReport === 'last-mile-imei' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'last-mile-commodity' || activeReport === 'last-mile-insight' || activeReport === 'ro-allocation-dsm' || activeReport === 'login-activity' || activeReport === 'lm-alerts' || visibleColumns.length > 7) ? 'landscape' : 'portrait';
+    const defaultForReport = (activeReport === 'lifting-report' || (activeReport === 'lifting-against-allotment' && (laaTab === 'combined' || visibleColumns.length > 6)) || activeReport === 'vehicle-assigned' || (activeReport === 'first-mile-vehicle-registered' && fmVehicleTab !== 'count-summary') || activeReport === 'multi-trip-analysis' || activeReport === 'last-mile-imei' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'last-mile-commodity' || activeReport === 'last-mile-insight' || activeReport === 'ro-allocation-dsm' || activeReport === 'login-activity' || activeReport === 'lm-alerts' || visibleColumns.length > 7) ? 'landscape' : 'portrait';
     setPdfOrientation(defaultForReport);
     setShowPdfOrientationModal(true);
   };
@@ -4178,7 +4179,8 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
         visibleColumns,
         fParts.join(' | '),
         {
-          orientation: (selectedOrientation || pdfOrientation) === 'portrait' ? 'portrait' : 'landscape'
+          orientation: (selectedOrientation || pdfOrientation) === 'portrait' ? 'portrait' : 'landscape',
+          activeTab: laaTab
         }
       );
       return;
@@ -6530,6 +6532,7 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               ) : activeReport === 'lifting-against-allotment' ? (
                 <LiftingAgainstAllotmentDashboard
                   data={rawData}
+                  reportTitle={reportTitle}
                   visibleColumns={visibleColumns}
                   activeTab={laaTab}
                   onTabChange={setLaaTab}

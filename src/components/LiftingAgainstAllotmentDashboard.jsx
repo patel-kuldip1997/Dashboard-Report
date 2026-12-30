@@ -5,7 +5,9 @@ import {
   Filter,
   RotateCcw,
   ArrowUpDown,
-  AlertTriangle
+  AlertTriangle,
+  Download,
+  FileDown
 } from 'lucide-react';
 import MultiSelectDropdown from './MultiSelectDropdown';
 import {
@@ -17,6 +19,10 @@ import {
   computeCombinedWheatRiceRows,
   formatQty
 } from '../utils/liftingAllotmentProcessor';
+import {
+  exportLiftingAllotmentExcel,
+  exportLiftingAllotmentPDF
+} from '../utils/liftingAllotmentExports';
 
 const DEFAULT_COLS = [
   { id: 'district', label: 'District', visible: true },
@@ -40,6 +46,7 @@ const NUMERIC_COLS = new Set([
 
 export default function LiftingAgainstAllotmentDashboard({
   data = [],
+  reportTitle = 'First Mile - Lifting Against Allotment',
   visibleColumns = null,
   activeTab = 'wheat',
   onTabChange,
@@ -466,6 +473,88 @@ export default function LiftingAgainstAllotmentDashboard({
         >
           Wheat &amp; Rice (Grouped) ({combinedData.rows.length})
         </button>
+
+        {/* Individual Tab Excel / PDF & All-3 Export Controls */}
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingBottom: '6px' }}>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ padding: '6px 11px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+            title={`Download ${activeTab === 'wheat' ? 'Wheat Report' : activeTab === 'rice' ? 'Rice Report' : 'Wheat & Rice Grouped'} Excel`}
+            onClick={() =>
+              exportLiftingAllotmentExcel(
+                data,
+                reportTitle,
+                {
+                  districts: districtFilter,
+                  commodities: effectiveCommodityFilter,
+                  roMonths: roMonthFilter,
+                  tpDates: tpDateFilter,
+                  search: searchTerm
+                },
+                unliftedFilter,
+                visibleColumns,
+                '',
+                { activeTab }
+              )
+            }
+          >
+            <Download size={13} />
+            {activeTab === 'wheat' ? 'Wheat Excel' : activeTab === 'rice' ? 'Rice Excel' : 'Grouped Excel'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ padding: '6px 11px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+            title={`Download ${activeTab === 'wheat' ? 'Wheat Report' : activeTab === 'rice' ? 'Rice Report' : 'Wheat & Rice Grouped'} PDF`}
+            onClick={() =>
+              exportLiftingAllotmentPDF(
+                data,
+                reportTitle,
+                {
+                  districts: districtFilter,
+                  commodities: effectiveCommodityFilter,
+                  roMonths: roMonthFilter,
+                  tpDates: tpDateFilter,
+                  search: searchTerm
+                },
+                unliftedFilter,
+                visibleColumns,
+                '',
+                { activeTab, orientation: activeTab === 'combined' || activeColumns.length > 6 ? 'landscape' : 'portrait' }
+              )
+            }
+          >
+            <FileDown size={13} />
+            {activeTab === 'wheat' ? 'Wheat PDF' : activeTab === 'rice' ? 'Rice PDF' : 'Grouped PDF'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ padding: '6px 11px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+            title="Download All 3 Reports (Wheat + Rice + Grouped) in 1 Excel Workbook"
+            onClick={() =>
+              exportLiftingAllotmentExcel(
+                data,
+                reportTitle,
+                {
+                  districts: districtFilter,
+                  commodities: effectiveCommodityFilter,
+                  roMonths: roMonthFilter,
+                  tpDates: tpDateFilter,
+                  search: searchTerm
+                },
+                unliftedFilter,
+                visibleColumns,
+                '',
+                { activeTab: 'all' }
+              )
+            }
+          >
+            <Download size={13} />
+            All 3 Excel
+          </button>
+        </div>
       </div>
 
       {/* Standard Table Container matching all other reports */}

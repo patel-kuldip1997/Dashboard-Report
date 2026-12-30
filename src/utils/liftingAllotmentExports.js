@@ -7,6 +7,7 @@ import {
   filterDistrictRowsByUnlifted,
   filterLiftingAllotmentRows,
   computeCombinedWheatRiceRows,
+  getGrainCategory,
   roundQty
 } from './liftingAllotmentProcessor';
 
@@ -29,6 +30,13 @@ const getActiveCols = (visibleColumns) => {
   return DEFAULT_EXPORT_COLS;
 };
 
+const scopeCommoditiesForGrain = (commodities, grain) => {
+  if (!Array.isArray(commodities) || commodities.length === 0) return commodities;
+  if (!grain || grain === 'all' || grain === 'combined') return commodities;
+  const matched = commodities.filter((c) => getGrainCategory(c) === grain);
+  return matched.length === 0 ? null : matched;
+};
+
 const formatCellVal = (row, colId) => {
   if (colId === 'district') return row.district;
   if (colId === 'liftingPct') return `${Number(row.liftingPct || 0).toFixed(2)}%`;
@@ -37,8 +45,7 @@ const formatCellVal = (row, colId) => {
 };
 
 const formatTotalCellVal = (totals, colId, isFirstCol) => {
-  if (colId === 'district') return 'Grand Total';
-  if (isFirstCol) return 'Grand Total';
+  if (colId === 'district' || isFirstCol) return 'Grand Total';
   if (colId === 'liftingPct') return `${Number(totals.liftingPct || 0).toFixed(2)}%`;
   if (colId === 'uniqueRoCount' || colId === 'tpCount') return Number(totals[colId] || 0);
   return roundQty(totals[colId] || 0, 4);
@@ -46,7 +53,8 @@ const formatTotalCellVal = (totals, colId, isFirstCol) => {
 
 const buildGrainSheetSpec = (rawRows, grain, filters, unliftedFilter, visibleColumns) => {
   const cols = getActiveCols(visibleColumns);
-  const grainRows = filterLiftingAllotmentRows(rawRows, { ...filters, grain });
+  const scopedFilters = { ...filters, grain, commodities: scopeCommoditiesForGrain(filters?.commodities, grain) };
+  const grainRows = filterLiftingAllotmentRows(rawRows, scopedFilters);
   const metrics = computeLiftingAllotmentMetrics(grainRows);
   const { rows, totals } = filterDistrictRowsByUnlifted(metrics.districtSummary, unliftedFilter);
 
@@ -57,25 +65,37 @@ const buildGrainSheetSpec = (rawRows, grain, filters, unliftedFilter, visibleCol
   return { headers, body, totalRow, rowCount: rows.length, totals };
 };
 
+const TAB_FILE_SUFFIX = {
+  wheat: 'Wheat_Report',
+  rice: 'Rice_Report',
+  combined: 'Wheat_Rice_Grouped',
+  all: 'All_Reports'
+};
+
 export function exportLiftingAllotmentExcel(
   rawRows,
   reportTitle = 'Lifting Against Allotment',
   filters = {},
   unliftedFilter = {},
   visibleColumns = null,
-  filterNote = ''
+  filterNote = '',
+  options = {}
 ) {
+  const targetTab = options?.activeTab || 'all';
   const meta = extractCleaningMeta(rawRows);
   const companyTitle = localStorage.getItem('companyTitle');
   const finalTitle = companyTitle === null ? 'FarEye Technologies Pvt. Ltd.' : companyTitle;
   const wb = XLSX.utils.book_new();
 
-  const sections = [
-    ['wheat', 'Wheat Report'],
-    ['rice', 'Rice Report']
-  ];
+  const includeWheat = targetTab === 'all' || targetTab === 'wheat';
+  const includeRice = targetTab === 'all' || targetTab === 'rice';
+  const includeCombined = targetTab === 'all' || targetTab === 'combined';
 
-  sections.forEach(([grain, sheetName]) => {
+  const grainSections = [];
+  if (includeWheat) grainSections.push(['wheat', 'Wheat Report']);
+  if (includeRice) grainSections.push(['rice', 'Rice Report']);
+
+  grainSections.forEach(([grain, sheetName]) => {
     const spec = buildGrainSheetSpec(rawRows, grain, filters, unliftedFilter, visibleColumns);
     const aoa = [
       ...(finalTitle.trim() ? [[finalTitle]] : []),
@@ -101,60 +121,62 @@ export function exportLiftingAllotmentExcel(
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
   });
 
-  // 3rd Sheet: Wheat & Rice Combined Grouped Column View
-  const cols = getActiveCols(visibleColumns);
-  const metricCols = cols.filter((c) => c.id !== 'district');
-  const combined = computeCombinedWheatRiceRows(rawRows, filters, unliftedFilter);
-  if (metricCols.length > 0) {
-    const groupHeaderRow = [
-      'District',
-      'WHEAT',
-      ...Array(Math.max(0, metricCols.length - 1)).fill(''),
-      'RICE',
-      ...Array(Math.max(0, metricCols.length - 1)).fill('')
-    ];
-    const subHeaderRow = [
-      '',
-      ...metricCols.map((c) => c.label),
-      ...metricCols.map((c) => c.label)
-    ];
-    const body = combined.rows.map((r) => [
-      r.district,
-      ...metricCols.map((c) => formatCellVal(r.wheat, c.id)),
-      ...metricCols.map((c) => formatCellVal(r.rice, c.id))
-    ]);
-    const totalRow = [
-      'Grand Total',
-      ...metricCols.map((c) => formatTotalCellVal(combined.totals.wheat, c.id, false)),
-      ...metricCols.map((c) => formatTotalCellVal(combined.totals.rice, c.id, false))
-    ];
-    const headerStartRow = finalTitle.trim() ? 5 : 4;
-    const aoa = [
-      ...(finalTitle.trim() ? [[finalTitle]] : []),
-      [`${reportTitle} (Wheat & Rice Grouped)`],
-      [`Generated: ${new Date().toLocaleString('en-IN')}${filterNote ? ` | Filters: ${filterNote}` : ''}`],
-      [`Cleaned Valid TPs: ${meta.validRows} (Excluded _cancel: ${meta.cancelRemoved}, Blank TP Date: ${meta.blankTpDateRemoved})`],
-      [],
-      groupHeaderRow,
-      subHeaderRow,
-      ...body,
-      totalRow
-    ];
-    const wsComb = XLSX.utils.aoa_to_sheet(aoa);
-    wsComb['!merges'] = [
-      { s: { r: headerStartRow, c: 0 }, e: { r: headerStartRow + 1, c: 0 } },
-      { s: { r: headerStartRow, c: 1 }, e: { r: headerStartRow, c: metricCols.length } },
-      { s: { r: headerStartRow, c: metricCols.length + 1 }, e: { r: headerStartRow, c: metricCols.length * 2 } }
-    ];
-    wsComb['!cols'] = [
-      { wch: 24 },
-      ...metricCols.map((c) => ({ wch: Math.max(16, c.label.length + 3) })),
-      ...metricCols.map((c) => ({ wch: Math.max(16, c.label.length + 3) }))
-    ];
-    XLSX.utils.book_append_sheet(wb, wsComb, 'Wheat & Rice Grouped');
+  if (includeCombined) {
+    const cols = getActiveCols(visibleColumns);
+    const metricCols = cols.filter((c) => c.id !== 'district');
+    const combined = computeCombinedWheatRiceRows(rawRows, filters, unliftedFilter);
+    if (metricCols.length > 0) {
+      const groupHeaderRow = [
+        'District',
+        'WHEAT',
+        ...Array(Math.max(0, metricCols.length - 1)).fill(''),
+        'RICE',
+        ...Array(Math.max(0, metricCols.length - 1)).fill('')
+      ];
+      const subHeaderRow = [
+        '',
+        ...metricCols.map((c) => c.label),
+        ...metricCols.map((c) => c.label)
+      ];
+      const body = combined.rows.map((r) => [
+        r.district,
+        ...metricCols.map((c) => formatCellVal(r.wheat, c.id)),
+        ...metricCols.map((c) => formatCellVal(r.rice, c.id))
+      ]);
+      const totalRow = [
+        'Grand Total',
+        ...metricCols.map((c) => formatTotalCellVal(combined.totals.wheat, c.id, false)),
+        ...metricCols.map((c) => formatTotalCellVal(combined.totals.rice, c.id, false))
+      ];
+      const headerStartRow = finalTitle.trim() ? 5 : 4;
+      const aoa = [
+        ...(finalTitle.trim() ? [[finalTitle]] : []),
+        [`${reportTitle} (Wheat & Rice Grouped)`],
+        [`Generated: ${new Date().toLocaleString('en-IN')}${filterNote ? ` | Filters: ${filterNote}` : ''}`],
+        [`Cleaned Valid TPs: ${meta.validRows} (Excluded _cancel: ${meta.cancelRemoved}, Blank TP Date: ${meta.blankTpDateRemoved})`],
+        [],
+        groupHeaderRow,
+        subHeaderRow,
+        ...body,
+        totalRow
+      ];
+      const wsComb = XLSX.utils.aoa_to_sheet(aoa);
+      wsComb['!merges'] = [
+        { s: { r: headerStartRow, c: 0 }, e: { r: headerStartRow + 1, c: 0 } },
+        { s: { r: headerStartRow, c: 1 }, e: { r: headerStartRow, c: metricCols.length } },
+        { s: { r: headerStartRow, c: metricCols.length + 1 }, e: { r: headerStartRow, c: metricCols.length * 2 } }
+      ];
+      wsComb['!cols'] = [
+        { wch: 24 },
+        ...metricCols.map((c) => ({ wch: Math.max(16, c.label.length + 3) })),
+        ...metricCols.map((c) => ({ wch: Math.max(16, c.label.length + 3) }))
+      ];
+      XLSX.utils.book_append_sheet(wb, wsComb, 'Wheat & Rice Grouped');
+    }
   }
 
-  XLSX.writeFile(wb, `${sanitize(reportTitle)}.xlsx`);
+  const suffix = TAB_FILE_SUFFIX[targetTab] || 'Report';
+  XLSX.writeFile(wb, `${sanitize(reportTitle)}_${suffix}.xlsx`);
 }
 
 export function exportLiftingAllotmentPDF(
@@ -166,14 +188,15 @@ export function exportLiftingAllotmentPDF(
   filterNote = '',
   options = {}
 ) {
+  const targetTab = options?.activeTab || 'all';
   const meta = extractCleaningMeta(rawRows);
-  const orientation = options.orientation || 'portrait';
+  const orientation = options.orientation || (targetTab === 'combined' ? 'landscape' : 'portrait');
   const doc = new jsPDF({ orientation, format: 'a4' });
-  const w = doc.internal.pageSize.getWidth();
   const companyTitle = localStorage.getItem('companyTitle');
   const brand = companyTitle === null ? 'FarEye Technologies Pvt. Ltd.' : companyTitle;
 
   const drawHeader = (sectionTitle) => {
+    const w = doc.internal.pageSize.getWidth();
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(29, 78, 216);
@@ -194,13 +217,18 @@ export function exportLiftingAllotmentPDF(
     doc.line(12, 28, w - 12, 28);
   };
 
-  const sections = [
-    ['wheat', 'Wheat Report'],
-    ['rice', 'Rice Report']
-  ];
+  const includeWheat = targetTab === 'all' || targetTab === 'wheat';
+  const includeRice = targetTab === 'all' || targetTab === 'rice';
+  const includeCombined = targetTab === 'all' || targetTab === 'combined';
 
-  sections.forEach(([grain, label], idx) => {
-    if (idx > 0) doc.addPage();
+  const grainSections = [];
+  if (includeWheat) grainSections.push(['wheat', 'Wheat Report']);
+  if (includeRice) grainSections.push(['rice', 'Rice Report']);
+
+  let pageRendered = false;
+  grainSections.forEach(([grain, label]) => {
+    if (pageRendered) doc.addPage();
+    pageRendered = true;
     drawHeader(`${reportTitle} - ${label}`);
     const spec = buildGrainSheetSpec(rawRows, grain, filters, unliftedFilter, visibleColumns);
     const bodyRows = [...spec.body, spec.totalRow].map((r) => r.map((c) => pdfText(c)));
@@ -222,52 +250,55 @@ export function exportLiftingAllotmentPDF(
     });
   });
 
-  // 3rd Page: Wheat & Rice Combined Grouped Column Table
-  const cols = getActiveCols(visibleColumns);
-  const metricCols = cols.filter((c) => c.id !== 'district');
-  if (metricCols.length > 0) {
-    doc.addPage('a4', 'landscape');
-    drawHeader(`${reportTitle} - Wheat & Rice (Grouped)`);
-    const combined = computeCombinedWheatRiceRows(rawRows, filters, unliftedFilter);
-    const bodyRows = [
-      ...combined.rows.map((r) => [
-        pdfText(r.district),
-        ...metricCols.map((c) => pdfText(formatCellVal(r.wheat, c.id))),
-        ...metricCols.map((c) => pdfText(formatCellVal(r.rice, c.id)))
-      ]),
-      [
-        'Grand Total',
-        ...metricCols.map((c) => pdfText(formatTotalCellVal(combined.totals.wheat, c.id, false))),
-        ...metricCols.map((c) => pdfText(formatTotalCellVal(combined.totals.rice, c.id, false)))
-      ]
-    ];
-
-    autoTable(doc, {
-      startY: 32,
-      head: [
+  if (includeCombined) {
+    const cols = getActiveCols(visibleColumns);
+    const metricCols = cols.filter((c) => c.id !== 'district');
+    if (metricCols.length > 0) {
+      if (pageRendered) doc.addPage('a4', 'landscape');
+      pageRendered = true;
+      drawHeader(`${reportTitle} - Wheat & Rice (Grouped)`);
+      const combined = computeCombinedWheatRiceRows(rawRows, filters, unliftedFilter);
+      const bodyRows = [
+        ...combined.rows.map((r) => [
+          pdfText(r.district),
+          ...metricCols.map((c) => pdfText(formatCellVal(r.wheat, c.id))),
+          ...metricCols.map((c) => pdfText(formatCellVal(r.rice, c.id)))
+        ]),
         [
-          { content: 'District', rowSpan: 2, styles: { valign: 'middle' } },
-          { content: 'WHEAT', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [217, 119, 6] } },
-          { content: 'RICE', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [5, 150, 105] } }
-        ],
-        [
-          ...metricCols.map((c) => pdfText(c.label)),
-          ...metricCols.map((c) => pdfText(c.label))
+          'Grand Total',
+          ...metricCols.map((c) => pdfText(formatTotalCellVal(combined.totals.wheat, c.id, false))),
+          ...metricCols.map((c) => pdfText(formatTotalCellVal(combined.totals.rice, c.id, false)))
         ]
-      ],
-      body: bodyRows,
-      theme: 'grid',
-      styles: { fontSize: 7.2, cellPadding: 2, textColor: [15, 23, 42] },
-      headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontStyle: 'bold' },
-      margin: { left: 10, right: 10, top: 32 },
-      didParseCell: (data) => {
-        if (data.row.index === bodyRows.length - 1 && data.section === 'body') {
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fillColor = [226, 232, 240];
+      ];
+
+      autoTable(doc, {
+        startY: 32,
+        head: [
+          [
+            { content: 'District', rowSpan: 2, styles: { valign: 'middle' } },
+            { content: 'WHEAT', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [217, 119, 6] } },
+            { content: 'RICE', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [5, 150, 105] } }
+          ],
+          [
+            ...metricCols.map((c) => pdfText(c.label)),
+            ...metricCols.map((c) => pdfText(c.label))
+          ]
+        ],
+        body: bodyRows,
+        theme: 'grid',
+        styles: { fontSize: 7.2, cellPadding: 2, textColor: [15, 23, 42] },
+        headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontStyle: 'bold' },
+        margin: { left: 10, right: 10, top: 32 },
+        didParseCell: (data) => {
+          if (data.row.index === bodyRows.length - 1 && data.section === 'body') {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [226, 232, 240];
+          }
         }
-      }
-    });
+      });
+    }
   }
 
-  doc.save(`${sanitize(reportTitle)}.pdf`);
+  const suffix = TAB_FILE_SUFFIX[targetTab] || 'Report';
+  doc.save(`${sanitize(reportTitle)}_${suffix}.pdf`);
 }
