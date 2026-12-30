@@ -1,138 +1,156 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
+  FileSpreadsheet,
   Search,
-  RotateCcw,
-  Download,
-  FileText,
-  Check,
-  ChevronDown,
   Filter,
+  RotateCcw,
   ArrowUpDown,
   AlertTriangle
 } from 'lucide-react';
+import MultiSelectDropdown from './MultiSelectDropdown';
 import {
   extractCleaningMeta,
   getFilterOptions,
   filterLiftingAllotmentRows,
   computeLiftingAllotmentMetrics,
+  filterDistrictRowsByUnlifted,
+  computeCombinedWheatRiceRows,
   formatQty
 } from '../utils/liftingAllotmentProcessor';
-import {
-  exportLiftingAllotmentExcel,
-  exportLiftingAllotmentPDF
-} from '../utils/liftingAllotmentExports';
 
-const MONTH_NAMES = {
-  '1': 'Jan', '01': 'Jan',
-  '2': 'Feb', '02': 'Feb',
-  '3': 'Mar', '03': 'Mar',
-  '4': 'Apr', '04': 'Apr',
-  '5': 'May', '05': 'May',
-  '6': 'Jun', '06': 'Jun',
-  '7': 'Jul', '07': 'Jul',
-  '8': 'Aug', '08': 'Aug',
-  '9': 'Sep', '09': 'Sep',
-  '10': 'Oct',
-  '11': 'Nov',
-  '12': 'Dec'
-};
+const DEFAULT_COLS = [
+  { id: 'district', label: 'District', visible: true },
+  { id: 'uniqueRoQty', label: 'Total RO Quantity(MT)', visible: true },
+  { id: 'totalLiftedQty', label: 'Total Lifting(MT)', visible: true },
+  { id: 'balanceQty', label: 'Balance Qty(MT)', visible: true },
+  { id: 'unliftedQty', label: 'Unlifted Qty(MT)', visible: true }
+];
 
-const formatMonthLabel = (m) => {
-  const s = String(m || '').trim();
-  return MONTH_NAMES[s] ? `${s} (${MONTH_NAMES[s]})` : s;
-};
+const NUMERIC_COLS = new Set([
+  'uniqueRoQty',
+  'totalLiftedQty',
+  'balanceQty',
+  'unliftedQty',
+  'uniqueRoCount',
+  'tpCount',
+  'liftingPct',
+  'epodDeliveredQty',
+  'pendingEpodQty'
+]);
 
-const LiftingAgainstAllotmentDashboard = ({ data = [], reportTitle = 'Lifting Against Allotment' }) => {
-  // 4 Requested Filters: District, Commodity (Multi-Select), ro_month, TP Date
-  const [filterDistrict, setFilterDistrict] = useState('All');
-  const [selectedCommodities, setSelectedCommodities] = useState([]);
-  const [filterRoMonth, setFilterRoMonth] = useState('All');
-  const [filterTpDate, setFilterTpDate] = useState('All');
-
-  // Multi-select Commodity Dropdown UI state
-  const [commDropdownOpen, setCommDropdownOpen] = useState(false);
-  const [commSearch, setCommSearch] = useState('');
-  const commRef = useRef(null);
-
-  // Table sort state
-  const [distSort, setDistSort] = useState({ key: 'district', dir: 'asc' });
-
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (commRef.current && !commRef.current.contains(e.target)) {
-        setCommDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
+export default function LiftingAgainstAllotmentDashboard({
+  data = [],
+  visibleColumns = null,
+  activeTab = 'wheat',
+  onTabChange,
+  districtFilter = null,
+  onDistrictFilterChange,
+  commodityFilter = null,
+  onCommodityFilterChange,
+  roMonthFilter = null,
+  onRoMonthFilterChange,
+  tpDateFilter = null,
+  onTpDateFilterChange,
+  unliftedFilter = { mode: 'all', min: '', max: '' },
+  onUnliftedFilterChange,
+  searchTerm = '',
+  onSearchTermChange,
+  isMobile = false
+}) {
+  const [sortState, setSortState] = useState({ group: 'base', key: 'district', dir: 'asc' });
 
   const cleanMeta = useMemo(() => extractCleaningMeta(data), [data]);
-  const filterOptions = useMemo(() => getFilterOptions(data), [data]);
 
-  const filteredRows = useMemo(
+  // Options for checkbox dropdowns (Commodity auto-reflects Wheat, Rice, or All for Combined tab!)
+  const options = useMemo(
+    () => getFilterOptions(data, activeTab === 'combined' ? 'all' : activeTab),
+    [data, activeTab]
+  );
+
+  // Keep only commodities belonging to the active grain tab if user has a custom list selected
+  const effectiveCommodityFilter = useMemo(() => {
+    if (!Array.isArray(commodityFilter)) return null;
+    const validSet = new Set(options.commodities);
+    const matching = commodityFilter.filter((c) => validSet.has(c));
+    // If previous selection was from the other grain tab, treat as All for this grain tab
+    return matching.length === 0 && commodityFilter.length > 0 ? null : matching;
+  }, [commodityFilter, options.commodities]);
+
+  const effectiveGrain = activeTab === 'combined' ? 'all' : activeTab;
+  const filteredGrainRows = useMemo(
     () =>
       filterLiftingAllotmentRows(data, {
-        tpDate: filterTpDate,
-        roMonth: filterRoMonth,
-        district: filterDistrict,
-        commodities: selectedCommodities
+        grain: effectiveGrain,
+        districts: districtFilter,
+        commodities: effectiveCommodityFilter,
+        roMonths: roMonthFilter,
+        tpDates: tpDateFilter,
+        search: searchTerm
       }),
-    [data, filterTpDate, filterRoMonth, filterDistrict, selectedCommodities]
+    [data, effectiveGrain, districtFilter, effectiveCommodityFilter, roMonthFilter, tpDateFilter, searchTerm]
   );
 
-  const metrics = useMemo(() => computeLiftingAllotmentMetrics(filteredRows), [filteredRows]);
-
-  const activeFilterNote = useMemo(() => {
-    const parts = [];
-    if (filterDistrict !== 'All') parts.push(`District=${filterDistrict}`);
-    if (selectedCommodities.length > 0) {
-      parts.push(
-        selectedCommodities.length <= 2
-          ? `Commodity=${selectedCommodities.join(', ')}`
-          : `Commodity=(Multiple Items: ${selectedCommodities.length})`
-      );
-    }
-    if (filterRoMonth !== 'All') parts.push(`ro_month=${filterRoMonth}`);
-    if (filterTpDate !== 'All') parts.push(`TP Date=${filterTpDate}`);
-    return parts.join(' | ');
-  }, [filterDistrict, selectedCommodities, filterRoMonth, filterTpDate]);
-
-  const hasActiveFilters = Boolean(
-    filterDistrict !== 'All' ||
-      selectedCommodities.length > 0 ||
-      filterRoMonth !== 'All' ||
-      filterTpDate !== 'All'
+  // Also count rows for Wheat & Rice badges on tabs under shared filters (including Unlifted filter)
+  const wheatCount = useMemo(
+    () =>
+      filterDistrictRowsByUnlifted(
+        computeLiftingAllotmentMetrics(
+          filterLiftingAllotmentRows(data, {
+            grain: 'wheat',
+            districts: districtFilter,
+            roMonths: roMonthFilter,
+            tpDates: tpDateFilter,
+            search: searchTerm
+          })
+        ).districtSummary,
+        unliftedFilter
+      ).rows.length,
+    [data, districtFilter, roMonthFilter, tpDateFilter, searchTerm, unliftedFilter]
   );
 
-  const resetFilters = () => {
-    setFilterDistrict('All');
-    setSelectedCommodities([]);
-    setFilterRoMonth('All');
-    setFilterTpDate('All');
-  };
+  const riceCount = useMemo(
+    () =>
+      filterDistrictRowsByUnlifted(
+        computeLiftingAllotmentMetrics(
+          filterLiftingAllotmentRows(data, {
+            grain: 'rice',
+            districts: districtFilter,
+            roMonths: roMonthFilter,
+            tpDates: tpDateFilter,
+            search: searchTerm
+          })
+        ).districtSummary,
+        unliftedFilter
+      ).rows.length,
+    [data, districtFilter, roMonthFilter, tpDateFilter, searchTerm, unliftedFilter]
+  );
 
-  const toggleCommodity = (comm) => {
-    setSelectedCommodities((prev) =>
-      prev.includes(comm) ? prev.filter((c) => c !== comm) : [...prev, comm]
-    );
-  };
+  const combinedData = useMemo(
+    () =>
+      computeCombinedWheatRiceRows(
+        data,
+        {
+          districts: districtFilter,
+          commodities: effectiveCommodityFilter,
+          roMonths: roMonthFilter,
+          tpDates: tpDateFilter,
+          search: searchTerm
+        },
+        unliftedFilter
+      ),
+    [data, districtFilter, effectiveCommodityFilter, roMonthFilter, tpDateFilter, searchTerm, unliftedFilter]
+  );
 
-  const visibleCommodityChoices = useMemo(() => {
-    const q = commSearch.trim().toLowerCase();
-    if (!q) return filterOptions.commodities;
-    return filterOptions.commodities.filter((c) => c.toLowerCase().includes(q));
-  }, [filterOptions.commodities, commSearch]);
+  const metrics = useMemo(() => computeLiftingAllotmentMetrics(filteredGrainRows), [filteredGrainRows]);
 
-  const commodityButtonLabel = useMemo(() => {
-    if (selectedCommodities.length === 0) return '(All)';
-    if (selectedCommodities.length === 1) return selectedCommodities[0];
-    return `(Multiple Items: ${selectedCommodities.length})`;
-  }, [selectedCommodities]);
+  const { rows: unliftedFilteredRows, totals } = useMemo(
+    () => filterDistrictRowsByUnlifted(metrics.districtSummary, unliftedFilter),
+    [metrics.districtSummary, unliftedFilter]
+  );
 
-  const sortedDistrictRows = useMemo(() => {
-    const list = [...metrics.districtSummary];
-    const { key, dir } = distSort;
+  const sortedRows = useMemo(() => {
+    const list = [...unliftedFilteredRows];
+    const { key, dir } = sortState;
     list.sort((a, b) => {
       const av = a[key];
       const bv = b[key];
@@ -142,403 +160,585 @@ const LiftingAgainstAllotmentDashboard = ({ data = [], reportTitle = 'Lifting Ag
       return dir === 'asc' ? (Number(av) || 0) - (Number(bv) || 0) : (Number(bv) || 0) - (Number(av) || 0);
     });
     return list;
-  }, [metrics.districtSummary, distSort]);
+  }, [unliftedFilteredRows, sortState]);
 
-  const toggleSort = (key) => {
-    setDistSort((prev) =>
-      prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'district' ? 'asc' : 'desc' }
+  const sortedCombinedRows = useMemo(() => {
+    const list = [...combinedData.rows];
+    const { group, key, dir } = sortState;
+    list.sort((a, b) => {
+      if (key === 'district' || group === 'base') {
+        return dir === 'asc' ? a.district.localeCompare(b.district) : b.district.localeCompare(a.district);
+      }
+      const av = Number(a?.[group]?.[key]) || 0;
+      const bv = Number(b?.[group]?.[key]) || 0;
+      return dir === 'asc' ? av - bv : bv - av;
+    });
+    return list;
+  }, [combinedData.rows, sortState]);
+
+  const activeColumns = useMemo(() => {
+    if (Array.isArray(visibleColumns) && visibleColumns.length > 0) {
+      const vis = visibleColumns.filter((c) => c.visible !== false);
+      if (vis.length > 0) return vis;
+    }
+    return DEFAULT_COLS;
+  }, [visibleColumns]);
+
+  const metricCols = useMemo(
+    () => activeColumns.filter((c) => c.id !== 'district'),
+    [activeColumns]
+  );
+
+  const toggleSort = (colId, group = 'base') => {
+    setSortState((prev) =>
+      prev.key === colId && prev.group === group
+        ? { group, key: colId, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { group, key: colId, dir: colId === 'district' ? 'asc' : 'desc' }
     );
   };
 
-  const SortTh = ({ label, sortKey, align = 'left' }) => (
-    <th
-      onClick={() => toggleSort(sortKey)}
-      style={{ cursor: 'pointer', textAlign: align, userSelect: 'none', whiteSpace: 'nowrap' }}
-      title={`Sort by ${label}`}
-    >
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', justifyContent: align === 'right' ? 'flex-end' : 'flex-start' }}>
-        {label}
-        <ArrowUpDown size={12} style={{ opacity: distSort.key === sortKey ? 1 : 0.4 }} />
-      </span>
-    </th>
+  const hasAnyFilter = Boolean(
+    districtFilter !== null ||
+      effectiveCommodityFilter !== null ||
+      roMonthFilter !== null ||
+      tpDateFilter !== null ||
+      (unliftedFilter && unliftedFilter.mode !== 'all') ||
+      searchTerm.trim()
   );
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
-      <style>{`
-        .laa-pivot-table th {
-          padding: 11px 14px;
-          font-size: 0.78rem;
-          font-weight: 700;
-          color: var(--text-main);
-          background: rgba(59, 130, 246, 0.12);
-          border-bottom: 2px solid rgba(59, 130, 246, 0.35);
-          white-space: nowrap;
-        }
-        .laa-pivot-table td {
-          padding: 10px 14px;
-          font-size: 0.86rem;
-          color: var(--text-main);
-          border-bottom: 1px solid var(--border-color);
-          vertical-align: middle;
-        }
-        .laa-pivot-table tbody tr:hover {
-          background: rgba(59, 130, 246, 0.05);
-        }
-        .laa-pivot-table tfoot td {
-          padding: 12px 14px;
-          font-size: 0.88rem;
-          font-weight: 700;
-          background: rgba(59, 130, 246, 0.14);
-          border-top: 2px solid rgba(59, 130, 246, 0.35);
-          color: var(--text-main);
-        }
-      `}</style>
+  const handleReset = () => {
+    onDistrictFilterChange?.(null);
+    onCommodityFilterChange?.(null);
+    onRoMonthFilterChange?.(null);
+    onTpDateFilterChange?.(null);
+    onUnliftedFilterChange?.({ mode: 'all', min: '', max: '' });
+    onSearchTermChange?.('');
+  };
 
-      {/* Filters + Export Bar */}
-      <div className="glass-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', position: 'relative', zIndex: 20 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <Filter size={16} style={{ color: 'var(--accent-primary)' }} />
-            <strong style={{ fontSize: '0.92rem', color: 'var(--text-main)' }}>Report Filters</strong>
-            <span
+  const renderCell = (row, colId) => {
+    if (colId === 'district') return <span style={{ fontWeight: 600 }}>{row.district}</span>;
+    if (colId === 'liftingPct') return `${Number(row.liftingPct || 0).toFixed(2)}%`;
+    if (colId === 'uniqueRoCount' || colId === 'tpCount') return Number(row[colId] || 0).toLocaleString('en-IN');
+    if (colId === 'balanceQty') {
+      return (
+        <span style={{ color: row.balanceQty > 0 ? '#d97706' : 'var(--text-muted)', fontWeight: 600 }}>
+          {formatQty(row.balanceQty, 4)}
+        </span>
+      );
+    }
+    if (colId === 'unliftedQty') {
+      return (
+        <span style={{ color: row.unliftedQty > 0 ? '#dc2626' : '#15803d', fontWeight: 700 }}>
+          {formatQty(row.unliftedQty, 4)}
+        </span>
+      );
+    }
+    if (colId === 'totalLiftedQty') {
+      return <span style={{ color: '#059669', fontWeight: 700 }}>{formatQty(row.totalLiftedQty, 4)}</span>;
+    }
+    return <span style={{ fontWeight: 600 }}>{formatQty(row[colId], 4)}</span>;
+  };
+
+  const renderTotalCell = (colId, idx) => {
+    if (colId === 'district' || idx === 0) return `Grand Total (${sortedRows.length} Districts)`;
+    if (colId === 'liftingPct') return `${Number(totals.liftingPct || 0).toFixed(2)}%`;
+    if (colId === 'uniqueRoCount' || colId === 'tpCount') return Number(totals[colId] || 0).toLocaleString('en-IN');
+    return formatQty(totals[colId], 4);
+  };
+
+  return (
+    <div className="glass-panel" style={{ padding: isMobile ? '12px' : '24px' }}>
+      {/* Standard Filter Bar matching all other reports */}
+      <div className="filter-bar">
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '1.15rem', fontWeight: '600', margin: 0 }}>
+          <FileSpreadsheet size={20} className="logo-icon" />
+          Report Preview
+        </h3>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', width: isMobile ? '100%' : 'auto', flex: '1 1 auto', justifyContent: isMobile ? 'flex-start' : 'flex-end' }}>
+          {/* Global Search */}
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: isMobile ? '100%' : 'auto', flex: isMobile ? '1 1 100%' : '0 1 190px' }}>
+            <Search size={16} style={{ position: 'absolute', left: '10px', color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              placeholder="Search district / RO..."
+              value={searchTerm}
+              onChange={(e) => onSearchTermChange?.(e.target.value)}
               style={{
-                fontSize: '0.74rem',
-                color: 'var(--text-muted)',
-                padding: '2px 8px',
-                borderRadius: '9999px',
-                background: 'rgba(148,163,184,0.12)',
-                border: '1px solid var(--border-color)'
+                padding: '8px 12px 8px 34px',
+                borderRadius: '6px',
+                border: '1px solid var(--border-color)',
+                outline: 'none',
+                background: 'var(--bg-panel)',
+                color: 'var(--text-main)',
+                fontSize: '0.88rem',
+                width: '100%'
               }}
-            >
-              Cleaned: {cleanMeta.validRows.toLocaleString()} valid TPs ({cleanMeta.cancelRemoved} _cancel &amp; {cleanMeta.blankTpDateRemoved} blank TP Date removed)
-            </span>
+            />
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-            {hasActiveFilters && (
+          <Filter size={18} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', flex: isMobile ? '1 1 100%' : '0 1 auto' }}>
+            <MultiSelectDropdown
+              placeholder="District"
+              options={options.districts}
+              selected={districtFilter}
+              onChange={onDistrictFilterChange}
+            />
+            <MultiSelectDropdown
+              placeholder="Commodity"
+              options={options.commodities}
+              selected={effectiveCommodityFilter}
+              onChange={onCommodityFilterChange}
+            />
+            <MultiSelectDropdown
+              placeholder="RO Month"
+              options={options.roMonths}
+              selected={roMonthFilter}
+              onChange={onRoMonthFilterChange}
+            />
+            <MultiSelectDropdown
+              placeholder="TP Date"
+              options={options.tpDates}
+              selected={tpDateFilter}
+              onChange={onTpDateFilterChange}
+            />
+
+            {/* Unlifted Qty(MT) Filter */}
+            <select
+              value={unliftedFilter?.mode || 'all'}
+              onChange={(e) =>
+                onUnliftedFilterChange?.({
+                  mode: e.target.value,
+                  min: unliftedFilter?.min || '',
+                  max: unliftedFilter?.max || ''
+                })
+              }
+              title="Filter by Unlifted Qty (MT)"
+              className="btn-secondary"
+              style={{
+                padding: '8px 10px',
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                minWidth: '165px',
+                flex: isMobile ? '1 1 100%' : '0 1 auto'
+              }}
+            >
+              <option value="all">Unlifted Qty: All</option>
+              <option value="gt0">Unlifted &gt; 0 MT</option>
+              <option value="eq0">Unlifted = 0 MT</option>
+              <option value="gt100">Unlifted &ge; 100 MT</option>
+              <option value="gt500">Unlifted &ge; 500 MT</option>
+              <option value="gt1000">Unlifted &ge; 1,000 MT</option>
+              <option value="custom">Unlifted Custom Range</option>
+            </select>
+
+            {unliftedFilter?.mode === 'custom' && (
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input
+                  type="number"
+                  placeholder="Min MT"
+                  value={unliftedFilter.min ?? ''}
+                  onChange={(e) => onUnliftedFilterChange?.({ ...unliftedFilter, min: e.target.value })}
+                  style={{
+                    width: '86px',
+                    padding: '7px 8px',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-input)',
+                    color: 'var(--text-main)',
+                    fontSize: '0.84rem'
+                  }}
+                />
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>to</span>
+                <input
+                  type="number"
+                  placeholder="Max MT"
+                  value={unliftedFilter.max ?? ''}
+                  onChange={(e) => onUnliftedFilterChange?.({ ...unliftedFilter, max: e.target.value })}
+                  style={{
+                    width: '86px',
+                    padding: '7px 8px',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-input)',
+                    color: 'var(--text-main)',
+                    fontSize: '0.84rem'
+                  }}
+                />
+              </div>
+            )}
+
+            {hasAnyFilter && (
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={resetFilters}
-                style={{ padding: '6px 12px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                onClick={handleReset}
+                style={{ padding: '7px 11px', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                title="Reset all filters"
               >
-                <RotateCcw size={13} /> Reset
+                <RotateCcw size={14} /> Reset
               </button>
             )}
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => exportLiftingAllotmentExcel(filteredRows, reportTitle, activeFilterNote, data)}
-              style={{ padding: '6px 12px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-            >
-              <Download size={13} /> Export Excel
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => exportLiftingAllotmentPDF(filteredRows, reportTitle, activeFilterNote, data)}
-              style={{ padding: '6px 12px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-            >
-              <FileText size={13} /> Export PDF
-            </button>
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
-            gap: '10px',
-            alignItems: 'end'
-          }}
-        >
-          {/* 1. District */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <label style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              District
-            </label>
-            <select
-              value={filterDistrict}
-              onChange={(e) => setFilterDistrict(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '9px 10px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-input)',
-                color: 'var(--text-main)',
-                fontSize: '0.84rem'
-              }}
-            >
-              <option value="All">(All Districts)</option>
-              {filterOptions.districts.map((dist) => (
-                <option key={dist} value={dist}>{dist}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* 2. Commodity (Multi-Select) */}
-          <div ref={commRef} style={{ display: 'flex', flexDirection: 'column', gap: '4px', position: 'relative' }}>
-            <label style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Commodity
-            </label>
-            <button
-              type="button"
-              onClick={() => setCommDropdownOpen((v) => !v)}
-              style={{
-                width: '100%',
-                padding: '9px 10px',
-                borderRadius: '8px',
-                border: selectedCommodities.length > 0 ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)',
-                background: 'var(--bg-input)',
-                color: 'var(--text-main)',
-                fontSize: '0.84rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '6px',
-                cursor: 'pointer',
-                textAlign: 'left'
-              }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {commodityButtonLabel}
-              </span>
-              <ChevronDown size={14} style={{ flexShrink: 0, opacity: 0.75 }} />
-            </button>
-
-            {commDropdownOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 4px)',
-                  left: 0,
-                  right: 0,
-                  minWidth: '240px',
-                  background: 'var(--bg-panel-solid)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: '10px',
-                  boxShadow: '0 14px 32px rgba(0,0,0,0.28)',
-                  zIndex: 60,
-                  padding: '8px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px', borderRadius: '6px', background: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
-                  <Search size={13} style={{ color: 'var(--text-muted)' }} />
-                  <input
-                    type="text"
-                    value={commSearch}
-                    onChange={(e) => setCommSearch(e.target.value)}
-                    placeholder="Search commodity..."
-                    style={{ width: '100%', background: 'transparent', border: 'none', color: 'var(--text-main)', fontSize: '0.8rem', outline: 'none' }}
-                  />
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    style={{ flex: 1, padding: '4px 8px', fontSize: '0.73rem' }}
-                    onClick={() => setSelectedCommodities([])}
-                  >
-                    All (Clear)
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    style={{ flex: 1, padding: '4px 8px', fontSize: '0.73rem' }}
-                    onClick={() => setSelectedCommodities([...filterOptions.commodities])}
-                  >
-                    Select All ({filterOptions.commodities.length})
-                  </button>
-                </div>
-                <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px', paddingRight: '2px' }}>
-                  {visibleCommodityChoices.map((comm) => {
-                    const checked = selectedCommodities.includes(comm);
-                    return (
-                      <button
-                        key={comm}
-                        type="button"
-                        onClick={() => toggleCommodity(comm)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '6px 8px',
-                          borderRadius: '6px',
-                          border: 'none',
-                          background: checked ? 'rgba(59, 130, 246, 0.14)' : 'transparent',
-                          color: 'var(--text-main)',
-                          fontSize: '0.8rem',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          width: '100%'
-                        }}
-                      >
-                        <span
-                          style={{
-                            width: '16px',
-                            height: '16px',
-                            borderRadius: '4px',
-                            border: checked ? '1px solid var(--accent-primary)' : '1px solid var(--border-color)',
-                            background: checked ? 'var(--accent-primary)' : 'transparent',
-                            color: '#fff',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                          }}
-                        >
-                          {checked && <Check size={11} />}
-                        </span>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{comm}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* 3. ro_month */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <label style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              ro_month
-            </label>
-            <select
-              value={filterRoMonth}
-              onChange={(e) => setFilterRoMonth(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '9px 10px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-input)',
-                color: 'var(--text-main)',
-                fontSize: '0.84rem'
-              }}
-            >
-              <option value="All">(All Months)</option>
-              {filterOptions.roMonths.map((m) => (
-                <option key={m} value={m}>{formatMonthLabel(m)}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* 4. TP Date */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <label style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              TP Date
-            </label>
-            <select
-              value={filterTpDate}
-              onChange={(e) => setFilterTpDate(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '9px 10px',
-                borderRadius: '8px',
-                border: '1px solid var(--border-color)',
-                background: 'var(--bg-input)',
-                color: 'var(--text-main)',
-                fontSize: '0.84rem'
-              }}
-            >
-              <option value="All">(All TP Dates)</option>
-              {filterOptions.tpDates.map((d) => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
           </div>
         </div>
       </div>
 
-      {/* Single Clean Pivot Report Table matching exact user specification */}
-      {filteredRows.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '32px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+      {/* Subtle Cleaning & Formula Strip */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '8px',
+          marginBottom: '14px',
+          padding: '8px 12px',
+          borderRadius: '8px',
+          background: 'rgba(148, 163, 184, 0.08)',
+          border: '1px solid var(--border-color)',
+          fontSize: '0.78rem',
+          color: 'var(--text-muted)'
+        }}
+      >
+        <span>
+          Cleaned: <strong>{cleanMeta.validRows.toLocaleString()}</strong> valid TPs (Excluded{' '}
+          <strong>{cleanMeta.cancelRemoved.toLocaleString()}</strong> <code>_cancel</code> &amp;{' '}
+          <strong>{cleanMeta.blankTpDateRemoved.toLocaleString()}</strong> blank TP Date) ·{' '}
+          <strong>Total RO Quantity(MT)</strong> counted once per unique RO ID ({metrics.kpi.uniqueRoCount.toLocaleString()} ROs)
+        </span>
+        <span>
+          Balance = Total RO − Total Lifting · Unlifted = Total RO − EPOD Delivered
+        </span>
+      </div>
+
+      {/* Standard 2 Report Tabs: Wheat Report & Rice Report */}
+      <div className="report-tabs" style={{ display: 'flex', gap: '10px', marginBottom: '16px', borderBottom: '1px solid var(--border-color)', paddingBottom: '0', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'wheat' ? 'active' : ''}`}
+          onClick={() => onTabChange?.('wheat')}
+          style={{
+            padding: '10px 20px',
+            background: 'none',
+            border: 'none',
+            borderBottom: activeTab === 'wheat' ? '2px solid var(--primary-color)' : '2px solid transparent',
+            color: activeTab === 'wheat' ? 'var(--primary-color)' : 'var(--text-muted)',
+            fontWeight: activeTab === 'wheat' ? '600' : 'normal',
+            cursor: 'pointer',
+            fontSize: '1rem'
+          }}
+        >
+          Wheat Report ({wheatCount})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'rice' ? 'active' : ''}`}
+          onClick={() => onTabChange?.('rice')}
+          style={{
+            padding: '10px 20px',
+            background: 'none',
+            border: 'none',
+            borderBottom: activeTab === 'rice' ? '2px solid var(--primary-color)' : '2px solid transparent',
+            color: activeTab === 'rice' ? 'var(--primary-color)' : 'var(--text-muted)',
+            fontWeight: activeTab === 'rice' ? '600' : 'normal',
+            cursor: 'pointer',
+            fontSize: '1rem'
+          }}
+        >
+          Rice Report ({riceCount})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'combined' ? 'active' : ''}`}
+          onClick={() => onTabChange?.('combined')}
+          style={{
+            padding: '10px 20px',
+            background: 'none',
+            border: 'none',
+            borderBottom: activeTab === 'combined' ? '2px solid var(--primary-color)' : '2px solid transparent',
+            color: activeTab === 'combined' ? 'var(--primary-color)' : 'var(--text-muted)',
+            fontWeight: activeTab === 'combined' ? '600' : 'normal',
+            cursor: 'pointer',
+            fontSize: '1rem'
+          }}
+        >
+          Wheat &amp; Rice (Grouped) ({combinedData.rows.length})
+        </button>
+      </div>
+
+      {/* Standard Table Container matching all other reports */}
+      {activeTab === 'combined' ? (
+        sortedCombinedRows.length === 0 ? (
+          <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+            <AlertTriangle size={26} style={{ color: '#f59e0b' }} />
+            <div>No Wheat or Rice records match the selected filters.</div>
+            {hasAnyFilter && (
+              <button type="button" className="btn-secondary" onClick={handleReset}>
+                Reset Filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="table-container" style={{ marginTop: 0 }}>
+            <style>{`
+              .laa-grouped-table thead tr:first-child th {
+                position: sticky;
+                top: 0;
+                z-index: 4;
+                height: 36px;
+                box-sizing: border-box;
+              }
+              .laa-grouped-table thead tr:nth-child(2) th {
+                position: sticky;
+                top: 36px;
+                z-index: 3;
+              }
+            `}</style>
+            <div className="table-scroll-hint">
+              <span>← Swipe horizontally to see Wheat &amp; Rice grouped columns →</span>
+            </div>
+            <table className="laa-grouped-table">
+              <thead>
+                <tr>
+                  <th
+                    rowSpan={2}
+                    onClick={() => toggleSort('district', 'base')}
+                    style={{
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      verticalAlign: 'middle',
+                      userSelect: 'none',
+                      background: 'var(--bg-panel-solid, #ffffff)',
+                      borderRight: '2px solid var(--border-color)'
+                    }}
+                    title="Sort by District"
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      District
+                      <ArrowUpDown size={12} style={{ opacity: sortState.key === 'district' ? 1 : 0.4 }} />
+                    </span>
+                  </th>
+                  {metricCols.length > 0 && (
+                    <>
+                      <th
+                        colSpan={metricCols.length}
+                        style={{
+                          textAlign: 'left',
+                          paddingLeft: '14px',
+                          background: '#fef3c7',
+                          color: '#92400e',
+                          fontWeight: 700,
+                          letterSpacing: '0.05em',
+                          borderRight: '2px solid var(--border-color)'
+                        }}
+                      >
+                        WHEAT
+                      </th>
+                      <th
+                        colSpan={metricCols.length}
+                        style={{
+                          textAlign: 'left',
+                          paddingLeft: '14px',
+                          background: '#d1fae5',
+                          color: '#065f46',
+                          fontWeight: 700,
+                          letterSpacing: '0.05em'
+                        }}
+                      >
+                        RICE
+                      </th>
+                    </>
+                  )}
+                </tr>
+                <tr>
+                  {metricCols.map((col, i) => (
+                    <th
+                      key={`w-${col.id}`}
+                      onClick={() => toggleSort(col.id, 'wheat')}
+                      style={{
+                        cursor: 'pointer',
+                        textAlign: 'right',
+                        userSelect: 'none',
+                        background: '#fffbeb',
+                        borderRight: i === metricCols.length - 1 ? '2px solid var(--border-color)' : undefined
+                      }}
+                      title={`Sort by Wheat ${col.label}`}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end' }}>
+                        {col.label}
+                        <ArrowUpDown size={11} style={{ opacity: sortState.group === 'wheat' && sortState.key === col.id ? 1 : 0.4 }} />
+                      </span>
+                    </th>
+                  ))}
+                  {metricCols.map((col) => (
+                    <th
+                      key={`r-${col.id}`}
+                      onClick={() => toggleSort(col.id, 'rice')}
+                      style={{
+                        cursor: 'pointer',
+                        textAlign: 'right',
+                        userSelect: 'none',
+                        background: '#ecfdf5'
+                      }}
+                      title={`Sort by Rice ${col.label}`}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end' }}>
+                        {col.label}
+                        <ArrowUpDown size={11} style={{ opacity: sortState.group === 'rice' && sortState.key === col.id ? 1 : 0.4 }} />
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sortedCombinedRows.map((row) => (
+                  <tr key={row.district}>
+                    <td style={{ fontWeight: 600, borderRight: '2px solid var(--border-color)' }}>{row.district}</td>
+                    {metricCols.map((col, i) => (
+                      <td
+                        key={`w-${row.district}-${col.id}`}
+                        style={{
+                          textAlign: 'right',
+                          fontFamily: "'JetBrains Mono', monospace",
+                          borderRight: i === metricCols.length - 1 ? '2px solid var(--border-color)' : undefined
+                        }}
+                      >
+                        {renderCell(row.wheat, col.id)}
+                      </td>
+                    ))}
+                    {metricCols.map((col) => (
+                      <td
+                        key={`r-${row.district}-${col.id}`}
+                        style={{
+                          textAlign: 'right',
+                          fontFamily: "'JetBrains Mono', monospace"
+                        }}
+                      >
+                        {renderCell(row.rice, col.id)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                <tr className="subtotal-row grand-total-row">
+                  <td style={{ fontSize: '1.05rem', borderRight: '2px solid var(--border-color)' }}>
+                    Grand Total ({sortedCombinedRows.length} Districts)
+                  </td>
+                  {metricCols.map((col, i) => (
+                    <td
+                      key={`wt-${col.id}`}
+                      style={{
+                        fontSize: '1.05rem',
+                        textAlign: 'right',
+                        fontFamily: "'JetBrains Mono', monospace",
+                        borderRight: i === metricCols.length - 1 ? '2px solid var(--border-color)' : undefined
+                      }}
+                    >
+                      {col.id === 'liftingPct'
+                        ? `${Number(combinedData.totals.wheat.liftingPct || 0).toFixed(2)}%`
+                        : col.id === 'uniqueRoCount' || col.id === 'tpCount'
+                        ? Number(combinedData.totals.wheat[col.id] || 0).toLocaleString('en-IN')
+                        : formatQty(combinedData.totals.wheat[col.id], 4)}
+                    </td>
+                  ))}
+                  {metricCols.map((col) => (
+                    <td
+                      key={`rt-${col.id}`}
+                      style={{
+                        fontSize: '1.05rem',
+                        textAlign: 'right',
+                        fontFamily: "'JetBrains Mono', monospace"
+                      }}
+                    >
+                      {col.id === 'liftingPct'
+                        ? `${Number(combinedData.totals.rice.liftingPct || 0).toFixed(2)}%`
+                        : col.id === 'uniqueRoCount' || col.id === 'tpCount'
+                        ? Number(combinedData.totals.rice[col.id] || 0).toLocaleString('en-IN')
+                        : formatQty(combinedData.totals.rice[col.id], 4)}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : sortedRows.length === 0 ? (
+        <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
           <AlertTriangle size={26} style={{ color: '#f59e0b' }} />
-          <strong style={{ fontSize: '1rem', color: 'var(--text-main)' }}>No valid records match the selected filters</strong>
-          {hasActiveFilters && (
-            <button type="button" className="btn-primary" onClick={resetFilters}>
+          <div>No {activeTab === 'wheat' ? 'Wheat' : 'Rice'} records match the selected filters.</div>
+          {hasAnyFilter && (
+            <button type="button" className="btn-secondary" onClick={handleReset}>
               Reset Filters
             </button>
           )}
         </div>
       ) : (
-        <div className="glass-panel" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-main)' }}>
-                Lifting Against Allotment Summary
-              </h3>
-              <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                Total RO Quantity(MT) counted once per unique RO ID ({metrics.kpi.uniqueRoCount.toLocaleString()} Unique ROs across {metrics.kpi.totalTpCount.toLocaleString()} valid TPs)
-              </p>
-            </div>
+        <div className="table-container" style={{ marginTop: 0 }}>
+          <div className="table-scroll-hint">
+            <span>← Swipe horizontally to see all columns →</span>
           </div>
-
-          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-            <table className="laa-pivot-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  <SortTh label="Row Labels (District)" sortKey="district" />
-                  <SortTh label="Unique ROs" sortKey="uniqueRoCount" align="right" />
-                  <SortTh label="Sum of Total RO Quantity(MT)" sortKey="uniqueRoQty" align="right" />
-                  <SortTh label="Sum of Final Quantity Allocated" sortKey="totalLiftedQty" align="right" />
-                  <SortTh label="Balance Qty (MT)" sortKey="balanceQty" align="right" />
-                  <SortTh label="Lifting %" sortKey="liftingPct" align="right" />
+          <table>
+            <thead>
+              <tr>
+                {activeColumns.map((col) => {
+                  const isNum = NUMERIC_COLS.has(col.id);
+                  return (
+                    <th
+                      key={col.id}
+                      onClick={() => toggleSort(col.id)}
+                      style={{ cursor: 'pointer', textAlign: isNum ? 'right' : 'left', userSelect: 'none' }}
+                      title={`Sort by ${col.label}`}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: isNum ? 'flex-end' : 'flex-start' }}>
+                        {col.label}
+                        <ArrowUpDown size={12} style={{ opacity: sortState.key === col.id ? 1 : 0.4 }} />
+                      </span>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {sortedRows.map((row) => (
+                <tr key={row.district}>
+                  {activeColumns.map((col) => {
+                    const isNum = NUMERIC_COLS.has(col.id);
+                    return (
+                      <td
+                        key={col.id}
+                        style={{
+                          textAlign: isNum ? 'right' : 'left',
+                          fontFamily: isNum ? "'JetBrains Mono', monospace" : 'inherit'
+                        }}
+                      >
+                        {renderCell(row, col.id)}
+                      </td>
+                    );
+                  })}
                 </tr>
-              </thead>
-              <tbody>
-                {sortedDistrictRows.map((row) => (
-                  <tr key={row.district}>
-                    <td style={{ fontWeight: 600 }}>{row.district}</td>
-                    <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", color: 'var(--text-muted)' }}>
-                      {row.uniqueRoCount.toLocaleString()}
+              ))}
+              <tr className="subtotal-row grand-total-row">
+                {activeColumns.map((col, idx) => {
+                  const isNum = NUMERIC_COLS.has(col.id);
+                  return (
+                    <td
+                      key={col.id}
+                      style={{
+                        fontSize: '1.05rem',
+                        textAlign: isNum && idx > 0 ? 'right' : 'left',
+                        fontFamily: isNum && idx > 0 ? "'JetBrains Mono', monospace" : 'inherit'
+                      }}
+                    >
+                      {renderTotalCell(col.id, idx)}
                     </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
-                      {formatQty(row.uniqueRoQty, 4)}
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", color: '#10b981' }}>
-                      {formatQty(row.totalLiftedQty, 5)}
-                    </td>
-                    <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", color: row.balanceQty > 0 ? '#f59e0b' : 'var(--text-muted)' }}>
-                      {formatQty(row.balanceQty, 4)}
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 600, fontFamily: "'JetBrains Mono', monospace" }}>
-                      {row.liftingPct.toFixed(2)}%
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td>Grand Total</td>
-                  <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>
-                    {metrics.kpi.uniqueRoCount.toLocaleString()}
-                  </td>
-                  <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>
-                    {formatQty(metrics.kpi.uniqueRoQty, 4)}
-                  </td>
-                  <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", color: '#10b981' }}>
-                    {formatQty(metrics.kpi.totalLiftedQty, 5)}
-                  </td>
-                  <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>
-                    {formatQty(metrics.kpi.balanceQty, 4)}
-                  </td>
-                  <td style={{ textAlign: 'right', fontFamily: "'JetBrains Mono', monospace" }}>
-                    {metrics.kpi.liftingPct.toFixed(2)}%
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                  );
+                })}
+              </tr>
+            </tbody>
+          </table>
         </div>
       )}
     </div>
   );
-};
-
-export default LiftingAgainstAllotmentDashboard;
+}

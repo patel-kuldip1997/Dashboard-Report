@@ -178,5 +178,18 @@ export const DEFAULT_REPORT_ATTRIBUTES = {
     'Created At': ['Created At', 'created_at', 'Date'],
     'District': ['lm_district_ds', 'district', 'District'],
     'LM Vehicle Number': ['LM Vehicle Number', 'Vehicle Number', 'Vehicle No']
+  },
+  'lifting-against-allotment': {
+    'Reference Number': ['Reference Number', 'Reference No', 'Ref No'],
+    'RO ID': ['RO ID', 'ro_id', 'RO Id'],
+    'RO Number': ['RO Number', 'ro_number', 'RO No'],
+    'TP date': ['TP date', 'TP Date', 'tp_date', 'TP Creation Date'],
+    'ro_month': ['ro_month', 'RO Month', 'Month'],
+    'District': ['District', 'district_name', 'TP District'],
+    'Commodity': ['Commodity', 'commodity_name', 'Commodity Name'],
+    'Total RO Quantity(MT)': ['Total RO Quantity(MT)', 'Total RO Quantity (MT)', 'Total RO Qty(MT)', 'Total RO Quantity'],
+    'Final Quantity Allocated': ['Final Quantity Allocated', 'Final Quantity Allocated(MT)', 'Final Qty Allocated'],
+    'RO Quantity Left': ['RO Quantity Left', 'RO Qty Left', 'ro_qty_left'],
+    'EPOD status': ['EPOD status', 'EPOD Status']
   }
 };

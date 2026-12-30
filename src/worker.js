@@ -1748,7 +1748,9 @@ self.onmessage = async (e) => {
       const cleanHdr = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
       const findKey = (...candidates) => {
-        for (const c of candidates) {
+        const customList = (customAttributes && customAttributes[activeReport] && customAttributes[activeReport][candidates[0]]) || [];
+        const allCands = [...customList, ...candidates];
+        for (const c of allCands) {
           const tc = cleanHdr(c);
           const match = allKeys.find(k => cleanHdr(k) === tc);
           if (match) return match;
@@ -2071,7 +2073,9 @@ self.onmessage = async (e) => {
       const cleanHdr = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
       const findKey = (...candidates) => {
-        for (const c of candidates) {
+        const customList = (customAttributes && customAttributes[activeReport] && customAttributes[activeReport][candidates[0]]) || [];
+        const allCands = [...customList, ...candidates];
+        for (const c of allCands) {
           const tc = cleanHdr(c);
           const match = allKeys.find(k => cleanHdr(k) === tc);
           if (match) return match;
@@ -2175,6 +2179,8 @@ self.onmessage = async (e) => {
 
         if (district !== 'UNKNOWN') uniqueDistricts.add(district);
         uniqueTpDates.add(tpDate);
+        const commLow = commodity.toLowerCase();
+        const grainGroup = commLow.includes('wheat') ? 'wheat' : (commLow.includes('rice') ? 'rice' : 'other');
 
         cleanedRows.push({
           id: i + 1,
@@ -2182,6 +2188,7 @@ self.onmessage = async (e) => {
           currentFlow: kFlow ? cleanCell(row[kFlow]) : '',
           roId: roId || 'N/A',
           roNumber: roNumber || 'N/A',
+          grainGroup,
           roDate: kRoDate ? (toDateStr(row[kRoDate]) || cleanCell(row[kRoDate])) : 'N/A',
           roMonth: roMonth || 'N/A',
           roYear: roYear || 'N/A',

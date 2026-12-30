@@ -18,6 +18,7 @@ import LmAlertsDashboard from './components/LmAlertsDashboard';
 import LastMileInsightDashboard from './components/LastMileInsightDashboard';
 import { exportLastMileInsightAllExcel, exportLastMileInsightFullPDF } from './utils/lastMileInsightExports';
 import LiftingAgainstAllotmentDashboard from './components/LiftingAgainstAllotmentDashboard';
+import MultiSelectDropdown from './components/MultiSelectDropdown';
 import { exportLiftingAllotmentExcel, exportLiftingAllotmentPDF } from './utils/liftingAllotmentExports';
 import { analyzeLmAlerts } from './utils/lmAlertsProcessor';
 import { exportLmAlertsExcel, exportLmAlertsPDF } from './utils/lmAlertsExports';
@@ -289,14 +290,16 @@ const DEFAULT_LAST_MILE_INSIGHT_CONFIG = [
 ];
 
 const DEFAULT_LIFTING_ALLOTMENT_CONFIG = [
-  { id: 'roId', label: 'RO ID', visible: true },
-  { id: 'roNumber', label: 'RO Number', visible: true },
-  { id: 'roMonth', label: 'RO Month', visible: true },
-  { id: 'tpDate', label: 'TP Date', visible: true },
   { id: 'district', label: 'District', visible: true },
-  { id: 'commodity', label: 'Commodity', visible: true },
-  { id: 'totalRoQty', label: 'Total RO Qty (MT)', visible: true },
-  { id: 'finalQtyAllocated', label: 'Final Qty Allocated (MT)', visible: true }
+  { id: 'uniqueRoQty', label: 'Total RO Quantity(MT)', visible: true },
+  { id: 'totalLiftedQty', label: 'Total Lifting(MT)', visible: true },
+  { id: 'balanceQty', label: 'Balance Qty(MT)', visible: true },
+  { id: 'unliftedQty', label: 'Unlifted Qty(MT)', visible: true },
+  { id: 'uniqueRoCount', label: 'Unique ROs', visible: false },
+  { id: 'tpCount', label: 'Valid TPs', visible: false },
+  { id: 'liftingPct', label: 'Lifting %', visible: false },
+  { id: 'epodDeliveredQty', label: 'EPOD Delivered(MT)', visible: false },
+  { id: 'pendingEpodQty', label: 'Pending EPOD(MT)', visible: false }
 ];
 
 const DEFAULT_LAST_MILE_IMEI_CONFIG = [
@@ -315,116 +318,6 @@ const DEFAULT_LAST_MILE_IMEI_CONFIG = [
   { id: 'mismatched', label: 'IMEI Mismatched', visible: true },
   { id: 'missing', label: 'Missing IMEI', visible: true }
 ];
-
-// Multi-Select Dropdown Component
-function MultiSelectDropdown({ options, selected, onChange, placeholder }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const dropdownRef = useRef(null);
-
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const filteredOptions = options.filter(opt => String(opt).toLowerCase().includes(search.toLowerCase()));
-  
-  // If selected is null, it means ALL are selected. If [], NONE are selected.
-  const activeSelected = selected === null ? options : selected;
-  const isAllSelected = activeSelected.length === options.length && options.length > 0;
-
-  const handleToggleSelectAll = () => {
-    if (isAllSelected) onChange([]); // Clear all
-    else onChange(null); // Select all
-  };
-
-  const handleToggleOption = (opt) => {
-    let newSelected;
-    if (activeSelected.includes(opt)) {
-      newSelected = activeSelected.filter(o => o !== opt);
-    } else {
-      newSelected = [...activeSelected, opt];
-    }
-    
-    if (newSelected.length === options.length) onChange(null);
-    else onChange(newSelected);
-  };
-
-  return (
-    <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-block', flex: '1 1 160px', minWidth: 0, maxWidth: '100%' }}>
-      <div 
-        className="btn-secondary"
-        style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}
-        onClick={() => setIsOpen(!isOpen)}
-      >
-        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '160px' }}>
-          {placeholder}: {isAllSelected ? 'All' : `${activeSelected.length} Selected`}
-        </span>
-        <ChevronDown size={16} style={{ marginLeft: '8px', flexShrink: 0 }} />
-      </div>
-      
-      {isOpen && (
-        <div
-          className="dropdown-popover-panel"
-          style={{
-            position: 'absolute', top: '100%', left: 0, marginTop: '4px', zIndex: 100,
-            background: 'var(--bg-panel-solid, #ffffff)', border: '1px solid var(--border-color)',
-            borderRadius: '8px', boxShadow: 'var(--shadow-lg)', width: '250px',
-            padding: '8px', color: 'var(--text-main)'
-          }}
-        >
-          <div style={{ position: 'relative', marginBottom: '8px' }}>
-            <Search size={14} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-            <input 
-              type="text" 
-              placeholder="Search..." 
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{
-                width: '100%', padding: '6px 8px 6px 28px', borderRadius: '4px',
-                background: 'var(--bg-input, #f8fafc)', border: '1px solid var(--border-color)',
-                color: 'var(--text-main)', outline: 'none'
-              }}
-            />
-          </div>
-          
-          <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
-            <label style={{ display: 'flex', alignItems: 'center', padding: '6px', cursor: 'pointer', borderBottom: '1px solid var(--border-subtle)' }}>
-              <input 
-                type="checkbox" 
-                checked={isAllSelected}
-                onChange={handleToggleSelectAll}
-                style={{ marginRight: '8px' }}
-              />
-              (Select All)
-            </label>
-            {filteredOptions.slice(0, 200).map(opt => (
-              <label key={opt} style={{ display: 'flex', alignItems: 'center', padding: '6px', cursor: 'pointer' }}>
-                  <input 
-                    type="checkbox" 
-                    checked={activeSelected.includes(opt)}
-                    onChange={() => handleToggleOption(opt)}
-                    style={{ marginRight: '8px' }}
-                  />
-                {opt}
-              </label>
-            ))}
-            {filteredOptions.length > 200 && (
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center', padding: '6px 4px' }}>
-                Showing first 200 of {filteredOptions.length}. Search to narrow down.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 const getRowLrValue = (row) => {
   if (!row) return '';
@@ -983,6 +876,15 @@ function App() {
   const mainLiftingRef = useRef(null);
   const trackLiftingRef = useRef(null);
 
+  // Lifting Against Allotment (Wheat & Rice) Filter States
+  const [laaTab, setLaaTab] = useState('wheat');
+  const [laaDistrictFilter, setLaaDistrictFilter] = useState(null);
+  const [laaCommodityFilter, setLaaCommodityFilter] = useState(null);
+  const [laaRoMonthFilter, setLaaRoMonthFilter] = useState(null);
+  const [laaTpDateFilter, setLaaTpDateFilter] = useState(null);
+  const [laaUnliftedFilter, setLaaUnliftedFilter] = useState({ mode: 'all', min: '', max: '' });
+  const [laaSearchTerm, setLaaSearchTerm] = useState('');
+
   // First Mile Vehicle Registered States & File Refs
   const [fmVehicleTab, setFmVehicleTab] = useState('summary');
   const [fmVehicleStatusFilter, setFmVehicleStatusFilter] = useState('all');
@@ -1205,6 +1107,8 @@ function App() {
       storageKey = 'reportConfig_last-mile-epod-dc-summary_v3';
     } else if (activeReport === 'lifting-report' && liftingTab === 'commodity') {
       storageKey = 'reportConfig_lifting-commodity_v3';
+    } else if (activeReport === 'lifting-against-allotment') {
+      storageKey = 'reportConfig_lifting-against-allotment_v4';
     } else if (activeReport === 'first-mile-vehicle-registered') {
       storageKey = fmVehicleTab === 'vehicles' ? 'reportConfig_first-mile-vehicle-registered-vehicles_v5' : (fmVehicleTab === 'count-summary' ? 'reportConfig_first-mile-vehicle-registered-count-summary_v1' : 'reportConfig_first-mile-vehicle-registered-summary_v5');
     }
@@ -1302,6 +1206,8 @@ function App() {
       storageKey = 'reportConfig_last-mile-epod-dc-summary_v3';
     } else if (activeReport === 'lifting-report' && liftingTab === 'commodity') {
       storageKey = 'reportConfig_lifting-commodity_v3';
+    } else if (activeReport === 'lifting-against-allotment') {
+      storageKey = 'reportConfig_lifting-against-allotment_v4';
     } else if (activeReport === 'first-mile-vehicle-registered') {
       storageKey = fmVehicleTab === 'vehicles' ? 'reportConfig_first-mile-vehicle-registered-vehicles_v5' : (fmVehicleTab === 'count-summary' ? 'reportConfig_first-mile-vehicle-registered-count-summary_v1' : 'reportConfig_first-mile-vehicle-registered-summary_v5');
     }
@@ -3449,7 +3355,26 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
     }
 
     if (activeReport === 'lifting-against-allotment') {
-      exportLiftingAllotmentExcel(rawData, reportTitle, '', rawData);
+      const fParts = [];
+      if (Array.isArray(laaDistrictFilter)) fParts.push(`Districts=${laaDistrictFilter.length}`);
+      if (Array.isArray(laaCommodityFilter)) fParts.push(`Commodities=${laaCommodityFilter.length}`);
+      if (Array.isArray(laaRoMonthFilter)) fParts.push(`RO Months=${laaRoMonthFilter.join(',')}`);
+      if (Array.isArray(laaTpDateFilter)) fParts.push(`TP Dates=${laaTpDateFilter.length}`);
+      if (laaUnliftedFilter?.mode && laaUnliftedFilter.mode !== 'all') fParts.push(`Unlifted=${laaUnliftedFilter.mode}`);
+      exportLiftingAllotmentExcel(
+        rawData,
+        reportTitle,
+        {
+          districts: laaDistrictFilter,
+          commodities: laaCommodityFilter,
+          roMonths: laaRoMonthFilter,
+          tpDates: laaTpDateFilter,
+          search: laaSearchTerm
+        },
+        laaUnliftedFilter,
+        visibleColumns,
+        fParts.join(' | ')
+      );
       return;
     }
 
@@ -4233,9 +4158,29 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
     }
 
     if (activeReport === 'lifting-against-allotment') {
-      exportLiftingAllotmentPDF(rawData, reportTitle, '', rawData, {
-        orientation: (selectedOrientation || pdfOrientation) === 'portrait' ? 'portrait' : 'landscape'
-      });
+      const fParts = [];
+      if (Array.isArray(laaDistrictFilter)) fParts.push(`Districts=${laaDistrictFilter.length}`);
+      if (Array.isArray(laaCommodityFilter)) fParts.push(`Commodities=${laaCommodityFilter.length}`);
+      if (Array.isArray(laaRoMonthFilter)) fParts.push(`RO Months=${laaRoMonthFilter.join(',')}`);
+      if (Array.isArray(laaTpDateFilter)) fParts.push(`TP Dates=${laaTpDateFilter.length}`);
+      if (laaUnliftedFilter?.mode && laaUnliftedFilter.mode !== 'all') fParts.push(`Unlifted=${laaUnliftedFilter.mode}`);
+      exportLiftingAllotmentPDF(
+        rawData,
+        reportTitle,
+        {
+          districts: laaDistrictFilter,
+          commodities: laaCommodityFilter,
+          roMonths: laaRoMonthFilter,
+          tpDates: laaTpDateFilter,
+          search: laaSearchTerm
+        },
+        laaUnliftedFilter,
+        visibleColumns,
+        fParts.join(' | '),
+        {
+          orientation: (selectedOrientation || pdfOrientation) === 'portrait' ? 'portrait' : 'landscape'
+        }
+      );
       return;
     }
 
@@ -6583,7 +6528,25 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
               ) : activeReport === 'last-mile-insight' ? (
                 <LastMileInsightDashboard data={rawData} reportTitle={reportTitle} />
               ) : activeReport === 'lifting-against-allotment' ? (
-                <LiftingAgainstAllotmentDashboard data={rawData} reportTitle={reportTitle} />
+                <LiftingAgainstAllotmentDashboard
+                  data={rawData}
+                  visibleColumns={visibleColumns}
+                  activeTab={laaTab}
+                  onTabChange={setLaaTab}
+                  districtFilter={laaDistrictFilter}
+                  onDistrictFilterChange={setLaaDistrictFilter}
+                  commodityFilter={laaCommodityFilter}
+                  onCommodityFilterChange={setLaaCommodityFilter}
+                  roMonthFilter={laaRoMonthFilter}
+                  onRoMonthFilterChange={setLaaRoMonthFilter}
+                  tpDateFilter={laaTpDateFilter}
+                  onTpDateFilterChange={setLaaTpDateFilter}
+                  unliftedFilter={laaUnliftedFilter}
+                  onUnliftedFilterChange={setLaaUnliftedFilter}
+                  searchTerm={laaSearchTerm}
+                  onSearchTermChange={setLaaSearchTerm}
+                  isMobile={isMobile}
+                />
               ) : activeReport === 'image-gallery' ? (
                 <ImageGalleryDashboard data={displayData} rawData={rawData} />
               ) : (
