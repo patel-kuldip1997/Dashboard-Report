@@ -483,17 +483,33 @@ export default function LiftingAgainstAllotmentDashboard({
         ) : (
           <div className="table-container" style={{ marginTop: 0 }}>
             <style>{`
-              .laa-grouped-table thead tr:first-child th {
-                position: sticky;
-                top: 0;
-                z-index: 4;
-                height: 36px;
+              .table-container table.laa-grouped-table thead tr:first-child th {
+                position: sticky !important;
+                top: 0 !important;
+                z-index: 12 !important;
+                height: 38px !important;
                 box-sizing: border-box;
               }
-              .laa-grouped-table thead tr:nth-child(2) th {
-                position: sticky;
-                top: 36px;
-                z-index: 3;
+              .table-container table.laa-grouped-table thead tr:nth-child(2) th {
+                position: sticky !important;
+                top: 38px !important;
+                z-index: 11 !important;
+              }
+              .table-container table.laa-grouped-table th.laa-th-wheat {
+                background: #fef3c7 !important;
+                color: #92400e !important;
+              }
+              .table-container table.laa-grouped-table th.laa-th-rice {
+                background: #d1fae5 !important;
+                color: #065f46 !important;
+              }
+              .table-container table.laa-grouped-table th.laa-th-wheat-sub {
+                background: #fffbeb !important;
+                color: #78350f !important;
+              }
+              .table-container table.laa-grouped-table th.laa-th-rice-sub {
+                background: #ecfdf5 !important;
+                color: #065f46 !important;
               }
             `}</style>
             <div className="table-scroll-hint">
@@ -510,7 +526,6 @@ export default function LiftingAgainstAllotmentDashboard({
                       textAlign: 'left',
                       verticalAlign: 'middle',
                       userSelect: 'none',
-                      background: 'var(--bg-panel-solid, #ffffff)',
                       borderRight: '2px solid var(--border-color)'
                     }}
                     title="Sort by District"
@@ -524,11 +539,10 @@ export default function LiftingAgainstAllotmentDashboard({
                     <>
                       <th
                         colSpan={metricCols.length}
+                        className="laa-th-wheat"
                         style={{
                           textAlign: 'left',
                           paddingLeft: '14px',
-                          background: '#fef3c7',
-                          color: '#92400e',
                           fontWeight: 700,
                           letterSpacing: '0.05em',
                           borderRight: '2px solid var(--border-color)'
@@ -538,11 +552,10 @@ export default function LiftingAgainstAllotmentDashboard({
                       </th>
                       <th
                         colSpan={metricCols.length}
+                        className="laa-th-rice"
                         style={{
                           textAlign: 'left',
                           paddingLeft: '14px',
-                          background: '#d1fae5',
-                          color: '#065f46',
                           fontWeight: 700,
                           letterSpacing: '0.05em'
                         }}
@@ -556,12 +569,12 @@ export default function LiftingAgainstAllotmentDashboard({
                   {metricCols.map((col, i) => (
                     <th
                       key={`w-${col.id}`}
+                      className="laa-th-wheat-sub"
                       onClick={() => toggleSort(col.id, 'wheat')}
                       style={{
                         cursor: 'pointer',
                         textAlign: 'right',
                         userSelect: 'none',
-                        background: '#fffbeb',
                         borderRight: i === metricCols.length - 1 ? '2px solid var(--border-color)' : undefined
                       }}
                       title={`Sort by Wheat ${col.label}`}
@@ -575,12 +588,12 @@ export default function LiftingAgainstAllotmentDashboard({
                   {metricCols.map((col) => (
                     <th
                       key={`r-${col.id}`}
+                      className="laa-th-rice-sub"
                       onClick={() => toggleSort(col.id, 'rice')}
                       style={{
                         cursor: 'pointer',
                         textAlign: 'right',
-                        userSelect: 'none',
-                        background: '#ecfdf5'
+                        userSelect: 'none'
                       }}
                       title={`Sort by Rice ${col.label}`}
                     >

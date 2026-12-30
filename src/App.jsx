@@ -5780,9 +5780,9 @@ if (gtTrips > 0 || gtChallan > 0 || gtTotalTps > 0 || activeReport === 'lifting-
         {(activeReport === 'godown-to-miller' || activeReport === 'miller-to-godown' || activeReport === 'first-mile-epod' || activeReport === 'first-mile-vehicle-registered' || activeReport === 'last-mile-epod' || activeReport === 'last-mile-imei' || activeReport === 'lifting-report' || activeReport === 'lifting-against-allotment' || activeReport === 'multi-trip-analysis' || activeReport === 'gps-analysis' || activeReport === 'eta-route' || activeReport === 'vehicle-assigned' || activeReport === 'last-mile-vehicle-assigned' || activeReport === 'weighbridge-report' || activeReport === 'penalty-epod' || activeReport === 'last-mile-commodity' || activeReport === 'last-mile-insight' || activeReport === 'ro-allocation-dsm' || activeReport === 'epod-photo-analysis' || activeReport === 'image-gallery' || activeReport === 'login-activity' || activeReport === 'lm-alerts') && (
           <>
             <div className="page-header">
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ flex: '1 1 320px', minWidth: 'min(100%, 280px)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 0 }}>
+                  <div style={{ position: 'relative', flex: '1 1 260px', minWidth: 'min(100%, 220px)' }}>
                     <input 
                       type="text" 
                       value={reportTitle} 
