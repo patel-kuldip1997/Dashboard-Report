@@ -15,6 +15,7 @@ const pdfText = (val) => String(val ?? '-').replace(/→/g, '->').replace(/—/g
 const sanitize = (str) => String(str || 'GSCSCL_Lifting_Against_Allotment').replace(/[^a-z0-9_-]/gi, '_').replace(/_+/g, '_');
 
 const DEFAULT_EXPORT_COLS = [
+  { id: 'srNo', label: 'Sr. No.', visible: true },
   { id: 'district', label: 'District', visible: true },
   { id: 'uniqueRoQty', label: 'Total RO Quantity(MT)', visible: true },
   { id: 'totalLiftedQty', label: 'Total Lifting(MT)', visible: true },
@@ -37,15 +38,17 @@ const scopeCommoditiesForGrain = (commodities, grain) => {
   return matched.length === 0 ? null : matched;
 };
 
-const formatCellVal = (row, colId) => {
+const formatCellVal = (row, colId, rowIdx = 0) => {
+  if (colId === 'srNo') return rowIdx + 1;
   if (colId === 'district') return row.district;
   if (colId === 'liftingPct') return `${Number(row.liftingPct || 0).toFixed(2)}%`;
   if (colId === 'uniqueRoCount' || colId === 'tpCount') return Number(row[colId] || 0);
   return roundQty(row[colId] || 0, 4);
 };
 
-const formatTotalCellVal = (totals, colId, isFirstCol) => {
-  if (colId === 'district' || isFirstCol) return 'Grand Total';
+const formatTotalCellVal = (totals, colId, isGrandLabelCell) => {
+  if (colId === 'srNo') return '';
+  if (colId === 'district' || isGrandLabelCell) return 'Grand Total';
   if (colId === 'liftingPct') return `${Number(totals.liftingPct || 0).toFixed(2)}%`;
   if (colId === 'uniqueRoCount' || colId === 'tpCount') return Number(totals[colId] || 0);
   return roundQty(totals[colId] || 0, 4);
@@ -58,9 +61,11 @@ const buildGrainSheetSpec = (rawRows, grain, filters, unliftedFilter, visibleCol
   const metrics = computeLiftingAllotmentMetrics(grainRows);
   const { rows, totals } = filterDistrictRowsByUnlifted(metrics.districtSummary, unliftedFilter);
 
+  const hasDistrict = cols.some((c) => c.id === 'district');
+  const firstLabelIdx = cols.findIndex((c) => c.id !== 'srNo');
   const headers = cols.map((c) => c.label);
-  const body = rows.map((r) => cols.map((c) => formatCellVal(r, c.id)));
-  const totalRow = cols.map((c, idx) => formatTotalCellVal(totals, c.id, idx === 0));
+  const body = rows.map((r, rowIdx) => cols.map((c) => formatCellVal(r, c.id, rowIdx)));
+  const totalRow = cols.map((c, idx) => formatTotalCellVal(totals, c.id, !hasDistrict && idx === firstLabelIdx));
 
   return { cols, headers, body, totalRow, rowCount: rows.length, totals };
 };
@@ -123,10 +128,13 @@ export function exportLiftingAllotmentExcel(
 
   if (includeCombined) {
     const cols = getActiveCols(visibleColumns);
-    const metricCols = cols.filter((c) => c.id !== 'district');
+    const hasSrNo = cols.some((c) => c.id === 'srNo');
+    const metricCols = cols.filter((c) => c.id !== 'district' && c.id !== 'srNo');
     const combined = computeCombinedWheatRiceRows(rawRows, filters, unliftedFilter);
     if (metricCols.length > 0) {
+      const leadOffset = hasSrNo ? 2 : 1;
       const groupHeaderRow = [
+        ...(hasSrNo ? ['Sr. No.'] : []),
         'District',
         'WHEAT',
         ...Array(Math.max(0, metricCols.length - 1)).fill(''),
@@ -134,16 +142,19 @@ export function exportLiftingAllotmentExcel(
         ...Array(Math.max(0, metricCols.length - 1)).fill('')
       ];
       const subHeaderRow = [
+        ...(hasSrNo ? [''] : []),
         '',
         ...metricCols.map((c) => c.label),
         ...metricCols.map((c) => c.label)
       ];
-      const body = combined.rows.map((r) => [
+      const body = combined.rows.map((r, rowIdx) => [
+        ...(hasSrNo ? [rowIdx + 1] : []),
         r.district,
-        ...metricCols.map((c) => formatCellVal(r.wheat, c.id)),
-        ...metricCols.map((c) => formatCellVal(r.rice, c.id))
+        ...metricCols.map((c) => formatCellVal(r.wheat, c.id, rowIdx)),
+        ...metricCols.map((c) => formatCellVal(r.rice, c.id, rowIdx))
       ]);
       const totalRow = [
+        ...(hasSrNo ? [''] : []),
         'Grand Total',
         ...metricCols.map((c) => formatTotalCellVal(combined.totals.wheat, c.id, false)),
         ...metricCols.map((c) => formatTotalCellVal(combined.totals.rice, c.id, false))
@@ -161,12 +172,18 @@ export function exportLiftingAllotmentExcel(
         totalRow
       ];
       const wsComb = XLSX.utils.aoa_to_sheet(aoa);
-      wsComb['!merges'] = [
-        { s: { r: headerStartRow, c: 0 }, e: { r: headerStartRow + 1, c: 0 } },
-        { s: { r: headerStartRow, c: 1 }, e: { r: headerStartRow, c: metricCols.length } },
-        { s: { r: headerStartRow, c: metricCols.length + 1 }, e: { r: headerStartRow, c: metricCols.length * 2 } }
-      ];
+      const merges = [];
+      if (hasSrNo) {
+        merges.push({ s: { r: headerStartRow, c: 0 }, e: { r: headerStartRow + 1, c: 0 } });
+        merges.push({ s: { r: headerStartRow, c: 1 }, e: { r: headerStartRow + 1, c: 1 } });
+      } else {
+        merges.push({ s: { r: headerStartRow, c: 0 }, e: { r: headerStartRow + 1, c: 0 } });
+      }
+      merges.push({ s: { r: headerStartRow, c: leadOffset }, e: { r: headerStartRow, c: leadOffset + metricCols.length - 1 } });
+      merges.push({ s: { r: headerStartRow, c: leadOffset + metricCols.length }, e: { r: headerStartRow, c: leadOffset + metricCols.length * 2 - 1 } });
+      wsComb['!merges'] = merges;
       wsComb['!cols'] = [
+        ...(hasSrNo ? [{ wch: 9 }] : []),
         { wch: 24 },
         ...metricCols.map((c) => ({ wch: Math.max(16, c.label.length + 3) })),
         ...metricCols.map((c) => ({ wch: Math.max(16, c.label.length + 3) }))
@@ -304,27 +321,33 @@ export function exportLiftingAllotmentPDF(
 
   if (includeCombined) {
     const cols = getActiveCols(visibleColumns);
-    const metricCols = cols.filter((c) => c.id !== 'district');
+    const hasSrNo = cols.some((c) => c.id === 'srNo');
+    const metricCols = cols.filter((c) => c.id !== 'district' && c.id !== 'srNo');
     if (metricCols.length > 0) {
       if (pageRendered) doc.addPage('a4', 'landscape');
       pageRendered = true;
       drawHeader(`${reportTitle} - Wheat & Rice (Grouped)`);
       const combined = computeCombinedWheatRiceRows(rawRows, filters, unliftedFilter);
       const bodyRows = [
-        ...combined.rows.map((r) => [
+        ...combined.rows.map((r, rowIdx) => [
+          ...(hasSrNo ? [String(rowIdx + 1)] : []),
           pdfText(r.district),
-          ...metricCols.map((c) => pdfText(formatCellVal(r.wheat, c.id))),
-          ...metricCols.map((c) => pdfText(formatCellVal(r.rice, c.id)))
+          ...metricCols.map((c) => pdfText(formatCellVal(r.wheat, c.id, rowIdx))),
+          ...metricCols.map((c) => pdfText(formatCellVal(r.rice, c.id, rowIdx)))
         ]),
         [
+          ...(hasSrNo ? [''] : []),
           'Grand Total',
           ...metricCols.map((c) => pdfText(formatTotalCellVal(combined.totals.wheat, c.id, false))),
           ...metricCols.map((c) => pdfText(formatTotalCellVal(combined.totals.rice, c.id, false)))
         ]
       ];
 
-      const combColumnStyles = { 0: { halign: 'left' } };
-      for (let i = 1; i <= metricCols.length * 2; i++) {
+      const leadOffset = hasSrNo ? 2 : 1;
+      const combColumnStyles = hasSrNo
+        ? { 0: { halign: 'center', cellWidth: 13 }, 1: { halign: 'left' } }
+        : { 0: { halign: 'left' } };
+      for (let i = leadOffset; i < leadOffset + metricCols.length * 2; i++) {
         combColumnStyles[i] = { halign: 'center' };
       }
 
@@ -332,6 +355,7 @@ export function exportLiftingAllotmentPDF(
         startY: 36,
         head: [
           [
+            ...(hasSrNo ? [{ content: 'Sr. No.', rowSpan: 2, styles: { valign: 'middle', fillColor: [180, 198, 231], textColor: [0, 0, 0] } }] : []),
             { content: 'District', rowSpan: 2, styles: { valign: 'middle', fillColor: [180, 198, 231], textColor: [0, 0, 0] } },
             { content: 'WHEAT', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [252, 228, 214], textColor: [0, 0, 0] } },
             { content: 'RICE', colSpan: metricCols.length, styles: { halign: 'center', fillColor: [226, 239, 218], textColor: [0, 0, 0] } }

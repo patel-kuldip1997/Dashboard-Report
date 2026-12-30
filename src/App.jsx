@@ -290,6 +290,7 @@ const DEFAULT_LAST_MILE_INSIGHT_CONFIG = [
 ];
 
 const DEFAULT_LIFTING_ALLOTMENT_CONFIG = [
+  { id: 'srNo', label: 'Sr. No.', visible: true },
   { id: 'district', label: 'District', visible: true },
   { id: 'uniqueRoQty', label: 'Total RO Quantity(MT)', visible: true },
   { id: 'totalLiftedQty', label: 'Total Lifting(MT)', visible: true },
@@ -1108,7 +1109,7 @@ function App() {
     } else if (activeReport === 'lifting-report' && liftingTab === 'commodity') {
       storageKey = 'reportConfig_lifting-commodity_v3';
     } else if (activeReport === 'lifting-against-allotment') {
-      storageKey = 'reportConfig_lifting-against-allotment_v4';
+      storageKey = 'reportConfig_lifting-against-allotment_v5';
     } else if (activeReport === 'first-mile-vehicle-registered') {
       storageKey = fmVehicleTab === 'vehicles' ? 'reportConfig_first-mile-vehicle-registered-vehicles_v5' : (fmVehicleTab === 'count-summary' ? 'reportConfig_first-mile-vehicle-registered-count-summary_v1' : 'reportConfig_first-mile-vehicle-registered-summary_v5');
     }
@@ -1207,7 +1208,7 @@ function App() {
     } else if (activeReport === 'lifting-report' && liftingTab === 'commodity') {
       storageKey = 'reportConfig_lifting-commodity_v3';
     } else if (activeReport === 'lifting-against-allotment') {
-      storageKey = 'reportConfig_lifting-against-allotment_v4';
+      storageKey = 'reportConfig_lifting-against-allotment_v5';
     } else if (activeReport === 'first-mile-vehicle-registered') {
       storageKey = fmVehicleTab === 'vehicles' ? 'reportConfig_first-mile-vehicle-registered-vehicles_v5' : (fmVehicleTab === 'count-summary' ? 'reportConfig_first-mile-vehicle-registered-count-summary_v1' : 'reportConfig_first-mile-vehicle-registered-summary_v5');
     }

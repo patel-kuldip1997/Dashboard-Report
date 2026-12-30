@@ -25,6 +25,7 @@ import {
 } from '../utils/liftingAllotmentExports';
 
 const DEFAULT_COLS = [
+  { id: 'srNo', label: 'Sr. No.', visible: true },
   { id: 'district', label: 'District', visible: true },
   { id: 'uniqueRoQty', label: 'Total RO Quantity(MT)', visible: true },
   { id: 'totalLiftedQty', label: 'Total Lifting(MT)', visible: true },
@@ -191,8 +192,13 @@ export default function LiftingAgainstAllotmentDashboard({
     return DEFAULT_COLS;
   }, [visibleColumns]);
 
+  const hasSrNo = useMemo(
+    () => activeColumns.some((c) => c.id === 'srNo'),
+    [activeColumns]
+  );
+
   const metricCols = useMemo(
-    () => activeColumns.filter((c) => c.id !== 'district'),
+    () => activeColumns.filter((c) => c.id !== 'district' && c.id !== 'srNo'),
     [activeColumns]
   );
 
@@ -222,7 +228,8 @@ export default function LiftingAgainstAllotmentDashboard({
     onSearchTermChange?.('');
   };
 
-  const renderCell = (row, colId) => {
+  const renderCell = (row, colId, rowIdx = 0) => {
+    if (colId === 'srNo') return <span style={{ color: 'var(--text-dim)', fontWeight: 500 }}>{rowIdx + 1}</span>;
     if (colId === 'district') return <span style={{ fontWeight: 600 }}>{row.district}</span>;
     if (colId === 'liftingPct') return `${Number(row.liftingPct || 0).toFixed(2)}%`;
     if (colId === 'uniqueRoCount' || colId === 'tpCount') return Number(row[colId] || 0).toLocaleString('en-IN');
@@ -246,8 +253,16 @@ export default function LiftingAgainstAllotmentDashboard({
     return <span style={{ fontWeight: 600 }}>{formatQty(row[colId], 4)}</span>;
   };
 
+  const hasDistrictCol = useMemo(
+    () => activeColumns.some((c) => c.id === 'district'),
+    [activeColumns]
+  );
+
   const renderTotalCell = (colId, idx) => {
-    if (colId === 'district' || idx === 0) return `Grand Total (${sortedRows.length} Districts)`;
+    if (colId === 'srNo') return '';
+    if (colId === 'district' || (!hasDistrictCol && idx === (hasSrNo ? 1 : 0))) {
+      return `Grand Total (${sortedRows.length} Districts)`;
+    }
     if (colId === 'liftingPct') return `${Number(totals.liftingPct || 0).toFixed(2)}%`;
     if (colId === 'uniqueRoCount' || colId === 'tpCount') return Number(totals[colId] || 0).toLocaleString('en-IN');
     return formatQty(totals[colId], 4);
@@ -607,6 +622,19 @@ export default function LiftingAgainstAllotmentDashboard({
             <table className="laa-grouped-table">
               <thead>
                 <tr>
+                  {hasSrNo && (
+                    <th
+                      rowSpan={2}
+                      style={{
+                        textAlign: 'center',
+                        verticalAlign: 'middle',
+                        userSelect: 'none',
+                        width: '60px'
+                      }}
+                    >
+                      Sr. No.
+                    </th>
+                  )}
                   <th
                     rowSpan={2}
                     onClick={() => toggleSort('district', 'base')}
@@ -695,8 +723,13 @@ export default function LiftingAgainstAllotmentDashboard({
                 </tr>
               </thead>
               <tbody>
-                {sortedCombinedRows.map((row) => (
+                {sortedCombinedRows.map((row, rowIdx) => (
                   <tr key={row.district}>
+                    {hasSrNo && (
+                      <td style={{ textAlign: 'center', color: 'var(--text-dim)', fontWeight: 500 }}>
+                        {rowIdx + 1}
+                      </td>
+                    )}
                     <td style={{ fontWeight: 600, borderRight: '2px solid var(--border-color)' }}>{row.district}</td>
                     {metricCols.map((col, i) => (
                       <td
@@ -724,6 +757,7 @@ export default function LiftingAgainstAllotmentDashboard({
                   </tr>
                 ))}
                 <tr className="subtotal-row grand-total-row">
+                  {hasSrNo && <td style={{ fontSize: '1.05rem', textAlign: 'center' }}></td>}
                   <td style={{ fontSize: '1.05rem', borderRight: '2px solid var(--border-color)' }}>
                     Grand Total ({sortedCombinedRows.length} Districts)
                   </td>
@@ -785,16 +819,21 @@ export default function LiftingAgainstAllotmentDashboard({
               <tr>
                 {activeColumns.map((col) => {
                   const isNum = NUMERIC_COLS.has(col.id);
+                  const isSr = col.id === 'srNo';
                   return (
                     <th
                       key={col.id}
-                      onClick={() => toggleSort(col.id)}
-                      style={{ cursor: 'pointer', textAlign: isNum ? 'right' : 'left', userSelect: 'none' }}
-                      title={`Sort by ${col.label}`}
+                      onClick={() => !isSr && toggleSort(col.id)}
+                      style={{
+                        cursor: isSr ? 'default' : 'pointer',
+                        textAlign: isSr ? 'center' : (isNum ? 'right' : 'left'),
+                        userSelect: 'none'
+                      }}
+                      title={isSr ? 'Serial Number' : `Sort by ${col.label}`}
                     >
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: isNum ? 'flex-end' : 'flex-start' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: isSr ? 'center' : (isNum ? 'flex-end' : 'flex-start') }}>
                         {col.label}
-                        <ArrowUpDown size={12} style={{ opacity: sortState.key === col.id ? 1 : 0.4 }} />
+                        {!isSr && <ArrowUpDown size={12} style={{ opacity: sortState.key === col.id ? 1 : 0.4 }} />}
                       </span>
                     </th>
                   );
@@ -802,19 +841,20 @@ export default function LiftingAgainstAllotmentDashboard({
               </tr>
             </thead>
             <tbody>
-              {sortedRows.map((row) => (
+              {sortedRows.map((row, rowIdx) => (
                 <tr key={row.district}>
                   {activeColumns.map((col) => {
                     const isNum = NUMERIC_COLS.has(col.id);
+                    const isSr = col.id === 'srNo';
                     return (
                       <td
                         key={col.id}
                         style={{
-                          textAlign: isNum ? 'right' : 'left',
+                          textAlign: isSr ? 'center' : (isNum ? 'right' : 'left'),
                           fontFamily: isNum ? "'JetBrains Mono', monospace" : 'inherit'
                         }}
                       >
-                        {renderCell(row, col.id)}
+                        {renderCell(row, col.id, rowIdx)}
                       </td>
                     );
                   })}
