@@ -3,7 +3,6 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
   computeLiftingAllotmentMetrics,
-  extractCleaningMeta,
   filterDistrictRowsByUnlifted,
   filterLiftingAllotmentRows,
   computeCombinedWheatRiceRows,
@@ -87,7 +86,6 @@ export function exportLiftingAllotmentExcel(
   options = {}
 ) {
   const targetTab = options?.activeTab || 'all';
-  const meta = extractCleaningMeta(rawRows);
   const companyTitle = localStorage.getItem('companyTitle');
   const finalTitle = companyTitle === null ? 'FarEye Technologies Pvt. Ltd.' : companyTitle;
   const wb = XLSX.utils.book_new();
@@ -106,7 +104,6 @@ export function exportLiftingAllotmentExcel(
       ...(finalTitle.trim() ? [[finalTitle]] : []),
       [`${reportTitle} (${sheetName})`],
       [`Generated: ${new Date().toLocaleString('en-IN')}${filterNote ? ` | Filters: ${filterNote}` : ''}`],
-      [`Cleaned Valid TPs: ${meta.validRows} (Excluded _cancel: ${meta.cancelRemoved}, Blank TP Date: ${meta.blankTpDateRemoved})`],
       [],
       spec.headers,
       ...spec.body,
@@ -159,12 +156,11 @@ export function exportLiftingAllotmentExcel(
         ...metricCols.map((c) => formatTotalCellVal(combined.totals.wheat, c.id, false)),
         ...metricCols.map((c) => formatTotalCellVal(combined.totals.rice, c.id, false))
       ];
-      const headerStartRow = finalTitle.trim() ? 5 : 4;
+      const headerStartRow = finalTitle.trim() ? 4 : 3;
       const aoa = [
         ...(finalTitle.trim() ? [[finalTitle]] : []),
         [`${reportTitle} (Wheat & Rice Grouped)`],
         [`Generated: ${new Date().toLocaleString('en-IN')}${filterNote ? ` | Filters: ${filterNote}` : ''}`],
-        [`Cleaned Valid TPs: ${meta.validRows} (Excluded _cancel: ${meta.cancelRemoved}, Blank TP Date: ${meta.blankTpDateRemoved})`],
         [],
         groupHeaderRow,
         subHeaderRow,
@@ -206,7 +202,6 @@ export function exportLiftingAllotmentPDF(
   options = {}
 ) {
   const targetTab = options?.activeTab || 'all';
-  const meta = extractCleaningMeta(rawRows);
   const orientation = options.orientation || (targetTab === 'combined' ? 'landscape' : 'portrait');
   const doc = new jsPDF({ orientation, format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -259,8 +254,9 @@ export function exportLiftingAllotmentPDF(
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(100, 100, 100);
-    const footerInfo = `Cleaned: ${meta.validRows} TPs (Excluded _cancel: ${meta.cancelRemoved}, Blank TP Date: ${meta.blankTpDateRemoved})${filterNote ? ` | ${filterNote}` : ''}`;
-    doc.text(pdfText(footerInfo), 10, pageHeight - 8);
+    if (filterNote) {
+      doc.text(pdfText(`Filters: ${filterNote}`), 10, pageHeight - 8);
+    }
 
     doc.setFontSize(9);
     doc.text('Page ' + data.pageNumber, pageWidth - 10, pageHeight - 8, { align: 'right' });
